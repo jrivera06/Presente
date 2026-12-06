@@ -1,0 +1,34 @@
+# Estado del proyecto — bitácora de traspaso
+
+**Versión:** 0.1.0 · **Rama de trabajo:** `feat/python-v0.1` · **Última sesión:** 2026-12-05
+
+## Dónde estamos
+
+Se reescribió Presente en Python (el prototipo anterior en Node.js/Docker quedó en la etiqueta
+`v0-node-prototype`). El MVP standalone está completo y probado:
+
+- Ingesta CSV, ZKTeco y Teams Turnos (Graph `timeCards`), idempotente.
+- Motor de reglas LFT 2026–2030 desde YAML, con pruebas.
+- Enmiendas, tiempo extra con topes y aceptación, resúmenes semanales/quincenales con firmas.
+- Recordatorios (consola o Teams Workflows), bitácora encadenada, portal y CLI.
+- 25 pruebas automatizadas en verde; probado de punta a punta en PostgreSQL 16.
+
+## Sesión 2026-12-05 (Claude)
+
+- Archivos creados: todo `src/presente/`, `tests/`, `migrations/`, `docs/`, AGENTS.md, CI.
+- Decisiones: ADR 0001–0006.
+
+## Pendientes (en orden)
+
+1. **Validación legal** de `rules/politicas/mx_lft.yaml` y de los textos de firma (área legal).
+2. **Piloto con Teams Turnos:** registrar la app en Entra ID (`Schedule.Read.All`), obtener los
+   `team_id` y probar `presente sincronizar-turnos` con un equipo pequeño.
+3. Crear el flujo de **Teams Workflows** y probar avisos reales (docs/integraciones/teams.md).
+4. Instalar como servicio de Windows y configurar respaldo diario `pg_dump` con retención ≥ 5 años.
+5. v0.2: inicio de sesión con Entra ID (OIDC), reporte PDF por persona/periodo para la autoridad,
+   exportación a nómina, días festivos y descanso semanal.
+6. v0.3: bot de Teams propio, programador como proceso separado, Dockerfile para Azure/AWS.
+
+## Siguiente paso concreto
+
+Revisar y aprobar el Pull Request de `feat/python-v0.1` a `main`; luego ejecutar el punto 2.

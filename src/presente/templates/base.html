@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Presente</title>
+<style>
+  :root { --c:#1f4e79; --bg:#f6f7f9; --ok:#2e7d32; --warn:#b26a00; }
+  body { font-family: "Segoe UI", system-ui, sans-serif; margin:0; background:var(--bg); color:#222; }
+  header { background:var(--c); color:#fff; padding:12px 24px; display:flex; justify-content:space-between; align-items:center; }
+  header a, header button { color:#fff; background:none; border:none; font:inherit; cursor:pointer; text-decoration:none; margin-left:16px; }
+  main { max-width:1000px; margin:24px auto; padding:0 16px; }
+  section { background:#fff; border-radius:8px; padding:16px 20px; margin-bottom:20px; box-shadow:0 1px 2px rgba(0,0,0,.08); }
+  table { border-collapse:collapse; width:100%; }
+  th, td { text-align:left; padding:6px 8px; border-bottom:1px solid #e3e6ea; font-size:14px; }
+  .msg { background:#e8f1fb; border-left:4px solid var(--c); padding:8px 12px; margin-bottom:16px; }
+  .warn { color:var(--warn); }
+  button.primary { background:var(--c); color:#fff; border:none; padding:6px 12px; border-radius:4px; cursor:pointer; }
+  input, select, textarea { font:inherit; padding:4px 6px; }
+  small { color:#666; }
+</style>
+</head>
+<body>
+<header>
+  <strong>Presente</strong>
+  {% if user %}
+  <nav>
+    <a href="/portal">Mi jornada</a>
+    {% if user.role in ("supervisor", "admin") %}<a href="/portal/equipo">Mi equipo</a>{% endif %}
+    <form method="post" action="/logout" style="display:inline">
+      <input type="hidden" name="token" value="{{ csrf }}"><button>Salir</button>
+    </form>
+  </nav>
+  {% endif %}
+</header>
+<main>
+  {% if msg %}<div class="msg">{{ msg }}</div>{% endif %}
+  {% block content %}{% endblock %}
+</main>
+</body>
+</html>

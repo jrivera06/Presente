@@ -1,0 +1,59 @@
+[build-system]
+requires = ["setuptools>=69", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "presente"
+version = "0.1.0"
+description = "Presente: motor central de registro electrónico de jornada (LFT art. 132 fr. XXXIV)"
+readme = "README.md"
+requires-python = ">=3.12"
+license = { text = "Propietario - todos los derechos reservados" }
+dependencies = [
+  "fastapi>=0.115",
+  "uvicorn[standard]>=0.30",
+  "sqlalchemy>=2.0.30",
+  "alembic>=1.13",
+  "pydantic-settings>=2.4",
+  "httpx>=0.27",
+  "msal>=1.30",
+  "apscheduler>=3.10,<4",
+  "jinja2>=3.1",
+  "itsdangerous>=2.2",
+  "python-multipart>=0.0.9",
+  "typer>=0.12",
+  "pyyaml>=6.0",
+  "psycopg[binary]>=3.2",
+  "tzdata>=2024.1",
+]
+
+[project.optional-dependencies]
+mysql = ["pymysql>=1.1"]
+mssql = ["pyodbc>=5.1"]
+dev = ["pytest>=8", "ruff>=0.6", "pip-audit>=2.7"]
+
+[project.scripts]
+presente = "presente.cli:app"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+presente = ["templates/*.html", "rules/politicas/*.yaml"]
+
+[tool.ruff]
+line-length = 110
+target-version = "py312"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S", "SIM"]
+ignore = ["S101", "B008"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S"]
+"migrations/*" = ["E501"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]

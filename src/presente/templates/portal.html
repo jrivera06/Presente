@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% macro hm(m) %}{{ '%d:%02d'|format(m // 60, m % 60) }}{% endmacro %}
+{% block content %}
+<section>
+  <h2>Hola, {{ user.full_name }}</h2>
+  <p>Tu semana hasta hoy: <strong>{{ hm(week.totals.worked_min) }}</strong> h trabajadas,
+     {{ hm(week.totals.ot_double_min + week.totals.ot_triple_min) }} h de tiempo extra autorizado.</p>
+  <table>
+    <tr><th>Día</th><th>Pactado</th><th>Trabajado</th><th>Extra autorizado</th><th>Observaciones</th></tr>
+    {% for d in week.days %}
+    <tr><td>{{ d.date }}</td><td>{{ hm(d.scheduled_min) }}</td><td>{{ hm(d.worked_min) }}</td>
+        <td>{{ hm(d.ot_authorized_min) }}</td>
+        <td class="warn">{{ d.anomalies|join('; ') }}{% if d.ot_unauthorized_min %} Tiempo fuera de jornada sin autorización: {{ hm(d.ot_unauthorized_min) }}{% endif %}</td></tr>
+    {% endfor %}
+  </table>
+</section>
+
+<section>
+  <h3>Resúmenes para firmar</h3>
+  <small>Revisa tus horas. Si estás de acuerdo, firma; si no, explica el motivo y se revisará contigo.</small>
+  <table>
+    <tr><th>Periodo</th><th>Trabajado</th><th>Extra dobles / triples</th><th>Estado</th><th></th></tr>
+    {% for s in statements %}
+    <tr>
+      <td>{{ s.period_type }} {{ s.period_start }} a {{ s.period_end }} (v{{ s.version }})</td>
+      <td>{{ hm(s.data.totals.worked_min) }}</td>
+      <td>{{ hm(s.data.totals.ot_double_min) }} / {{ hm(s.data.totals.ot_triple_min) }}</td>
+      <td>{{ s.status }}</td>
+      <td>{% if s.status == "pending_employee" %}
+        <form method="post" action="/portal/firmar/{{ s.id }}">
+          <input type="hidden" name="token" value="{{ csrf }}">
+          <input name="comment" placeholder="Comentario (obligatorio si no estás de acuerdo)">
+          <button class="primary" name="accepted" value="si">Firmar de conformidad</button>
+          <button name="accepted" value="no">No estoy de acuerdo</button>
+        </form>{% endif %}
+      </td>
+    </tr>
+    {% else %}<tr><td colspan="5">No hay resúmenes pendientes.</td></tr>{% endfor %}
+  </table>
+</section>
+
+<section>
+  <h3>Registrar una checada olvidada (enmienda)</h3>
+  <form method="post" action="/portal/enmienda">
+    <input type="hidden" name="token" value="{{ csrf }}">
+    <select name="kind">
+      <option value="IN">Entrada</option><option value="BREAK_START">Salida a comida</option>
+      <option value="BREAK_END">Regreso de comida</option><option value="OUT">Salida</option>
+    </select>
+    <input type="datetime-local" name="when" required>
+    <input name="reason" placeholder="Motivo" required minlength="5" size="40">
+    <button class="primary">Enviar a mi supervisor</button>
+  </form>
+  <table>
+    {% for a in amendments %}<tr><td>{{ a.punch_kind }}</td><td>{{ a.requested_ts }}</td><td>{{ a.reason }}</td><td>{{ a.status }}</td></tr>{% endfor %}
+  </table>
+</section>
+{% endblock %}

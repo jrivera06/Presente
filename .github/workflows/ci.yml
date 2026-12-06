@@ -1,0 +1,40 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  pruebas:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: presente
+          POSTGRES_PASSWORD: solo-para-ci
+          POSTGRES_DB: presente
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U presente" --health-interval 5s
+          --health-timeout 5s --health-retries 10
+    env:
+      PRESENTE_DATABASE_URL: postgresql+psycopg://presente:solo-para-ci@localhost:5432/presente
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e ".[dev]"
+      - name: Lint
+        run: ruff check src tests migrations
+      - name: Pruebas
+        run: python -m pytest -q
+      - name: Migraciones en PostgreSQL
+        run: presente migrar && alembic check
+      - name: Auditoría de dependencias
+        run: pip-audit

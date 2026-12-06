@@ -1,0 +1,50 @@
+# Política legal por año — México, Ley Federal del Trabajo.
+# Fuente: Decreto de reforma a la LFT publicado en el DOF el 1 de mayo de 2026
+# (arts. 59, 66, 68 y transitorios Segundo y Cuarto). VALIDAR CON EL ÁREA LEGAL antes de producción
+# y revisar cuando la STPS publique las disposiciones generales del art. 132 fr. XXXIV.
+#
+# jornada_semanal_max:        horas ordinarias máximas por semana
+# extra_dobles_semana:        horas extra por semana pagadas con 100 % adicional (dobles)
+# extra_triples_semana:       horas por encima de las dobles, pagadas con 200 % adicional (triples);
+#                             null = sin tope legal explícito
+# extra_max_diarias:          horas extra máximas por día
+# extra_max_dias_semana:      días por semana en que puede haber tiempo extra
+# total_max_diario:           ordinario + extraordinario por día; null = sin tope explícito
+
+pais: MX
+politicas:
+  2026:
+    jornada_semanal_max: 48
+    extra_dobles_semana: 9
+    extra_triples_semana: null
+    extra_max_diarias: 3
+    extra_max_dias_semana: 3
+    total_max_diario: null
+  2027:
+    jornada_semanal_max: 46
+    extra_dobles_semana: 9
+    extra_triples_semana: 4
+    extra_max_diarias: 4
+    extra_max_dias_semana: 4
+    total_max_diario: 12
+  2028:
+    jornada_semanal_max: 44
+    extra_dobles_semana: 10
+    extra_triples_semana: 4
+    extra_max_diarias: 4
+    extra_max_dias_semana: 4
+    total_max_diario: 12
+  2029:
+    jornada_semanal_max: 42
+    extra_dobles_semana: 11
+    extra_triples_semana: 4
+    extra_max_diarias: 4
+    extra_max_dias_semana: 4
+    total_max_diario: 12
+  2030:
+    jornada_semanal_max: 40
+    extra_dobles_semana: 12
+    extra_triples_semana: 4
+    extra_max_diarias: 4
+    extra_max_dias_semana: 4
+    total_max_diario: 12

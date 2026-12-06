@@ -1,6 +1,40 @@
+# Secretos y configuración local
 .env
+.env.*
+!.env.example
+*.pem
+*.key
+*.pfx
 secrets/
-nginx/certs/
-node_modules/
-backups/
-*.dump.gz
+
+# Datos reales (nunca al repositorio)
+datos/
+respaldos/
+*.dump
+*.bak
+*.db
+*.sqlite3
+entrada/
+*.dat
+!ejemplos/*.dat
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Sistema / editores
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+logs/
+*.log

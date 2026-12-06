@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% macro hm(m) %}{{ '%d:%02d'|format(m // 60, m % 60) }}{% endmacro %}
+{% block content %}
+<section>
+  <h2>Enmiendas por resolver</h2>
+  <table>
+    <tr><th>Persona</th><th>Checada</th><th>Fecha y hora</th><th>Motivo</th><th></th></tr>
+    {% for a in amendments %}
+    <tr><td>{{ names[a.employee_id] }}</td><td>{{ a.punch_kind }}</td><td>{{ a.requested_ts }}</td><td>{{ a.reason }}</td>
+      <td><form method="post" action="/portal/equipo/enmienda/{{ a.id }}">
+        <input type="hidden" name="token" value="{{ csrf }}"><input name="note" placeholder="Nota">
+        <button class="primary" name="approve" value="si">Aprobar</button>
+        <button name="approve" value="no">Rechazar</button></form></td></tr>
+    {% else %}<tr><td colspan="5">Sin pendientes.</td></tr>{% endfor %}
+  </table>
+</section>
+
+<section>
+  <h2>Tiempo extra</h2>
+  <small>El tiempo extra es voluntario y tiene topes legales. Presente solo permite autorizar dentro de ellos.</small>
+  <form method="post" action="/portal/equipo/extra">
+    <input type="hidden" name="token" value="{{ csrf }}">
+    <select name="employee_id">{% for id, n in team.items() %}<option value="{{ id }}">{{ n }}</option>{% endfor %}</select>
+    <input type="date" name="day" required>
+    <input type="number" name="minutes" min="15" step="15" placeholder="Minutos" required>
+    <input name="reason" placeholder="Motivo" size="30">
+    <label><input type="checkbox" name="employee_accepted" value="si"> La persona aceptó</label>
+    <button class="primary">Autorizar</button>
+  </form>
+  <table>
+    {% for o in overtime %}
+    <tr><td>{{ names[o.employee_id] }}</td><td>{{ o.work_date }}</td><td>{{ o.minutes }} min</td><td>{{ o.reason }}</td>
+      <td><form method="post" action="/portal/equipo/extra/{{ o.id }}">
+        <input type="hidden" name="token" value="{{ csrf }}">
+        <button class="primary" name="approve" value="si">Aprobar</button>
+        <button name="approve" value="no">Rechazar</button></form></td></tr>
+    {% endfor %}
+  </table>
+</section>
+
+<section>
+  <h2>Resúmenes por firmar (patrón)</h2>
+  <table>
+    {% for s in statements %}
+    <tr><td>{{ names[s.employee_id] }}</td><td>{{ s.period_type }} {{ s.period_start }} a {{ s.period_end }}</td>
+      <td>{{ hm(s.data.totals.worked_min) }} h</td>
+      <td><form method="post" action="/portal/firmar/{{ s.id }}">
+        <input type="hidden" name="token" value="{{ csrf }}"><input name="comment" placeholder="Comentario">
+        <button class="primary" name="accepted" value="si">Firmar de conformidad</button>
+        <button name="accepted" value="no">Inconformidad</button></form></td></tr>
+    {% else %}<tr><td>Sin pendientes.</td></tr>{% endfor %}
+  </table>
+</section>
+{% endblock %}

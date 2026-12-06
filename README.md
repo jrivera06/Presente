@@ -30,29 +30,56 @@ Requisitos: Windows 10/11 o Server 2019+, **Python 3.12+**, **PostgreSQL 16+**.
 ```powershell
 winget install Python.Python.3.12
 winget install PostgreSQL.PostgreSQL.16
-git clone https://github.com/jrivera06/Presente.git
-cd Presente
-.\scripts\windows\instalar.ps1          # crea .venv, instala y prepara .env
+winget install Git.Git
+git clone https://github.com/jrivera06/Presente.git C:\PRESENTE
+cd C:\PRESENTE
+powershell -ExecutionPolicy Bypass -File .\scripts\windows\instalar.ps1
 ```
 
-Crea la base de datos (pgAdmin o `psql`):
+El instalador:
+- crea el entorno `.venv` e instala dependencias;
+- crea `.env` con una llave aleatoria (solo tu usuario puede leerlo);
+- **detecta los PostgreSQL instalados y su puerto** (si hay varios, te pregunta cuál);
+- si aceptas, **crea el usuario y la base `presente`** con una contraseña aleatoria y la
+  escribe en `.env` (solo te pide la contraseña del usuario `postgres`);
+- **elige un puerto web libre** (8090 o el siguiente disponible);
+- ejecuta `presente migrar` y `presente diagnostico`.
 
-```sql
-CREATE USER presente PASSWORD 'una-clave-fuerte';
-CREATE DATABASE presente OWNER presente;
-```
+Antes de cambiar `.env` guarda una copia `.env.vN.bak`. Puedes volver a ejecutarlo para
+reparar la instalación; no borra datos.
 
-Edita `.env` (copiado de `.env.example`) y luego:
+Después, en una ventana nueva:
 
 ```powershell
+cd C:\PRESENTE
 .\.venv\Scripts\activate
-presente migrar
 presente crear-jornada Oficina --inicio 09:00 --fin 18:00 --comida 14:00
 presente crear-empleado S001 "Nombre Supervisor" supervisor@empresa.com --jornada Oficina --rol supervisor --con-contrasena
 presente crear-empleado E001 "Nombre Persona" persona@empresa.com --jornada Oficina --supervisor supervisor@empresa.com --entra-id <objectId> --con-contrasena
 presente importar ejemplos\checadas_ejemplo.csv
-presente servir                          # http://localhost:8000
+presente servir                          # http://localhost:8090
 ```
+
+### Comandos útiles
+
+| Comando | Para qué |
+|---|---|
+| `presente diagnostico` | Revisa `.env`, conexión a la base, esquema, llave y puerto (sin mostrar secretos). |
+| `presente listar-empleados` | Personas con rol, jornada, supervisor y si tienen contraseña. |
+| `presente asignar-supervisor E001 sup@empresa.com` | Asigna o cambia el supervisor. |
+| `presente asignar-jornada E001 Oficina` | Asigna o cambia la jornada. |
+| `presente cambiar-contrasena E001 [--mostrar]` | Asigna o cambia la contraseña del portal (mínimo 12). |
+| `presente version` | Versión instalada. |
+
+### Solución de problemas
+
+| Síntoma | Causa y solución |
+|---|---|
+| `la autentificación password falló para el usuario «presente»` | La contraseña o el puerto de `PRESENTE_DATABASE_URL` no coinciden. Ejecuta `presente diagnostico`; si dice "contraseña de 7 caracteres" sigue el valor `CAMBIAR`. Vuelve a correr el instalador y responde S para reparar el usuario. |
+| Tienes dos PostgreSQL (p. ej. 16 y 17) | Cada uno usa un puerto distinto (5432, 5433). Usa en `.env` el puerto del servidor donde está la base `presente`. |
+| `Puerto ... ya está en uso` | Otra aplicación usa ese puerto. Cambia `PRESENTE_PORT` y `PRESENTE_BASE_URL` en `.env`, o vuelve a correr el instalador. |
+| La contraseña "no tiene 12 caracteres" aunque la pegaste | En PowerShell, Ctrl+V a veces no pega en campos ocultos: usa clic derecho o `--mostrar`. |
+| `presente` no se reconoce | Abre la ventana en `C:\PRESENTE` y activa el entorno: `.\.venv\Scripts\activate`. |
 
 ### Como servicio de Windows
 

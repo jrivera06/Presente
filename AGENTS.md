@@ -35,7 +35,8 @@ alembic revision --autogenerate -m "descripcion"  # nueva migración (revisarla 
 
 # Operación
 presente --help
-presente servir                                   # portal + tareas programadas
+presente diagnostico                              # revisa .env, BD, esquema y puerto
+presente servir                                   # portal + tareas programadas (puerto 8090)
 presente importar archivo.csv --formato csv|zkteco
 presente sincronizar-turnos
 presente verificar-bitacora

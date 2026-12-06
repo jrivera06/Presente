@@ -2,25 +2,79 @@
 
 from __future__ import annotations
 
-import getpass
 import json
 import logging
+import socket
+import sys
 from datetime import date, time
 from pathlib import Path
 
 import typer
-from sqlalchemy import select
+from sqlalchemy import func, select, text
+from sqlalchemy.exc import IntegrityError, OperationalError
 
+from presente import __version__
 from presente.config import get_settings
 from presente.db import session_scope
 from presente.models import Employee, PeriodType, Role, WorkSchedule
 
-app = typer.Typer(help="Presente: registro electrónico de jornada", no_args_is_help=True)
+app = typer.Typer(help="Presente: registro electrónico de jornada", no_args_is_help=True,
+                  pretty_exceptions_show_locals=False)
+
+MIN_PASSWORD = 12
+PASTE_TIP = ("Tip: en PowerShell, para pegar dentro de un campo oculto usa clic derecho; "
+             "Ctrl+V a veces no funciona. También puedes usar --mostrar.")
 
 
 def _setup_logging() -> None:
     logging.basicConfig(level=logging.INFO,
                         format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+    logging.getLogger("apscheduler").setLevel(logging.WARNING)
+
+
+def _fail(msg: str, code: int = 1) -> None:
+    typer.secho(msg, fg=typer.colors.RED, err=True)
+    raise typer.Exit(code)
+
+
+def _db_error(exc: Exception) -> None:
+    detail = str(getattr(exc, "orig", exc)).splitlines()[0]
+    _fail("No se pudo conectar a la base de datos.\n"
+          f"  Detalle: {detail}\n"
+          "  Revisa PRESENTE_DATABASE_URL en el archivo .env (usuario, contraseña, puerto)\n"
+          "  y ejecuta 'presente diagnostico' para ver qué está leyendo Presente.")
+
+
+def _ask_password(show: bool = False) -> str:
+    """Pide una contraseña con reintentos; nunca termina con un error técnico."""
+    for _ in range(3):
+        pw = typer.prompt(f"Contraseña (mínimo {MIN_PASSWORD} caracteres)",
+                          hide_input=not show).strip()
+        if len(pw) < MIN_PASSWORD:
+            typer.secho(f"Tiene {len(pw)} caracteres; se requieren {MIN_PASSWORD} o más.",
+                        fg=typer.colors.YELLOW)
+            if not show:
+                typer.echo(PASTE_TIP)
+            continue
+        if not show and typer.prompt("Confirma la contraseña", hide_input=True).strip() != pw:
+            typer.secho("Las contraseñas no coinciden; intenta de nuevo.", fg=typer.colors.YELLOW)
+            continue
+        return pw
+    _fail("No se asignó contraseña después de 3 intentos.")
+    return ""  # inalcanzable
+
+
+def _employee(s, code: str) -> Employee:
+    emp = s.scalar(select(Employee).where(Employee.code == code))
+    if emp is None:
+        _fail(f"No existe un empleado con código '{code}'. Usa 'presente listar-empleados'.")
+    return emp
+
+
+@app.command("version")
+def version() -> None:
+    """Muestra la versión instalada."""
+    typer.echo(f"Presente {__version__}")
 
 
 @app.command("migrar")
@@ -32,8 +86,11 @@ def migrate() -> None:
     root = Path(__file__).resolve().parents[2]
     cfg = Config(str(root / "alembic.ini"))
     cfg.set_main_option("script_location", str(root / "migrations"))
-    cfg.set_main_option("sqlalchemy.url", get_settings().database_url)
-    command.upgrade(cfg, "head")
+    cfg.set_main_option("sqlalchemy.url", get_settings().database_url.replace("%", "%%"))
+    try:
+        command.upgrade(cfg, "head")
+    except OperationalError as exc:
+        _db_error(exc)
     typer.echo("Base de datos al día.")
 
 
@@ -42,51 +99,166 @@ def create_schedule(nombre: str, inicio: str = "09:00", fin: str = "18:00",
                     comida: str = "14:00", minutos_comida: int = 60,
                     dias: str = "0,1,2,3,4") -> None:
     """Crea una jornada (días: 0=lunes ... 6=domingo)."""
-    with session_scope() as s:
-        s.add(WorkSchedule(name=nombre, weekdays=dias, start_time=time.fromisoformat(inicio),
-                           end_time=time.fromisoformat(fin),
-                           meal_start=time.fromisoformat(comida) if comida else None,
-                           meal_minutes=minutos_comida))
+    try:
+        start, end = time.fromisoformat(inicio), time.fromisoformat(fin)
+        meal = time.fromisoformat(comida) if comida else None
+    except ValueError:
+        _fail("Usa horas en formato HH:MM, por ejemplo 09:00.")
+    try:
+        with session_scope() as s:
+            if s.scalar(select(WorkSchedule.id).where(WorkSchedule.name == nombre)):
+                _fail(f"Ya existe una jornada llamada '{nombre}'.")
+            s.add(WorkSchedule(name=nombre, weekdays=dias, start_time=start, end_time=end,
+                               meal_start=meal, meal_minutes=minutos_comida))
+    except OperationalError as exc:
+        _db_error(exc)
     typer.echo(f"Jornada '{nombre}' creada.")
 
 
 @app.command("crear-empleado")
-def create_employee(codigo: str, nombre: str, correo: str, jornada: str = "",
-                    supervisor: str = "", rol: Role = Role.EMPLOYEE, entra_id: str = "",
-                    con_contrasena: bool = False) -> None:
-    """Da de alta a una persona. --supervisor recibe el correo del supervisor."""
+def create_employee(
+    codigo: str, nombre: str, correo: str,
+    jornada: str = typer.Option("", help="Nombre de la jornada"),
+    supervisor: str = typer.Option("", help="Correo del supervisor (debe existir)"),
+    rol: Role = typer.Option(Role.EMPLOYEE, help="employee | supervisor | admin"),
+    entra_id: str = typer.Option("", help="ID de objeto de Entra (para Teams Turnos)"),
+    con_contrasena: bool = typer.Option(False, help="Pedir contraseña para el portal"),
+    mostrar: bool = typer.Option(False, help="Mostrar la contraseña al escribirla"),
+) -> None:
+    """Da de alta a una persona."""
+    from presente import audit
+    from presente.security import hash_password
+
+    correo = correo.strip().lower()
+    try:
+        with session_scope() as s:
+            sch = None
+            if jornada:
+                sch = s.scalar(select(WorkSchedule).where(WorkSchedule.name == jornada))
+                if sch is None:
+                    _fail(f"No existe la jornada '{jornada}'. Créala con 'presente crear-jornada'.")
+            sup = None
+            if supervisor:
+                sup = s.scalar(select(Employee).where(Employee.email == supervisor.lower()))
+                if sup is None:
+                    _fail(f"No existe el supervisor '{supervisor}'. Créalo primero.")
+            dup = s.scalar(select(Employee).where(
+                (Employee.code == codigo) | (Employee.email == correo)))
+            if dup:
+                _fail(f"Ya existe un empleado con ese código o correo ({dup.code}, {dup.email}).")
+            password_hash = hash_password(_ask_password(mostrar)) if con_contrasena else None
+            emp = Employee(code=codigo, full_name=nombre, email=correo, role=rol,
+                           schedule_id=sch.id if sch else None,
+                           supervisor_id=sup.id if sup else None,
+                           entra_object_id=entra_id or None, password_hash=password_hash)
+            s.add(emp)
+            s.flush()
+            audit.record(s, actor="cli", action="employee.create", entity="employee",
+                         entity_id=emp.id, payload={"code": codigo, "role": rol})
+    except OperationalError as exc:
+        _db_error(exc)
+    except IntegrityError:
+        _fail("El código, correo o ID de Entra ya está registrado.")
+    typer.echo(f"Empleado {codigo} creado.")
+
+
+@app.command("asignar-supervisor")
+def assign_supervisor(codigo: str, correo_supervisor: str) -> None:
+    """Asigna (o cambia) el supervisor de una persona."""
+    from presente import audit
+
+    with session_scope() as s:
+        emp = _employee(s, codigo)
+        sup = s.scalar(select(Employee).where(Employee.email == correo_supervisor.lower()))
+        if sup is None:
+            _fail(f"No existe el supervisor '{correo_supervisor}'.")
+        if sup.id == emp.id:
+            _fail("Una persona no puede ser su propio supervisor.")
+        if sup.role not in (Role.SUPERVISOR, Role.ADMIN):
+            _fail(f"{sup.email} no tiene rol de supervisor o admin.")
+        before = emp.supervisor_id
+        emp.supervisor_id = sup.id
+        audit.record(s, actor="cli", action="employee.supervisor", entity="employee",
+                     entity_id=emp.id, payload={"before": before, "after": sup.id})
+    typer.echo(f"{codigo} ahora reporta a {correo_supervisor}.")
+
+
+@app.command("asignar-jornada")
+def assign_schedule(codigo: str, jornada: str) -> None:
+    """Asigna (o cambia) la jornada de una persona."""
+    from presente import audit
+
+    with session_scope() as s:
+        emp = _employee(s, codigo)
+        sch = s.scalar(select(WorkSchedule).where(WorkSchedule.name == jornada))
+        if sch is None:
+            _fail(f"No existe la jornada '{jornada}'.")
+        before = emp.schedule_id
+        emp.schedule_id = sch.id
+        audit.record(s, actor="cli", action="employee.schedule", entity="employee",
+                     entity_id=emp.id, payload={"before": before, "after": sch.id})
+    typer.echo(f"{codigo} ahora tiene la jornada '{jornada}'.")
+
+
+@app.command("cambiar-contrasena")
+def change_password(codigo: str,
+                    mostrar: bool = typer.Option(False, help="Mostrar la contraseña al escribirla")
+                    ) -> None:
+    """Asigna o cambia la contraseña del portal de una persona."""
     from presente import audit
     from presente.security import hash_password
 
     with session_scope() as s:
-        sch = s.scalar(select(WorkSchedule).where(WorkSchedule.name == jornada)) if jornada else None
-        sup = s.scalar(select(Employee).where(Employee.email == supervisor.lower())) \
-            if supervisor else None
-        emp = Employee(code=codigo, full_name=nombre, email=correo.lower(), role=rol,
-                       schedule_id=sch.id if sch else None, supervisor_id=sup.id if sup else None,
-                       entra_object_id=entra_id or None)
-        if con_contrasena:
-            emp.password_hash = hash_password(getpass.getpass("Contraseña (mín. 12): "))
-        s.add(emp)
-        s.flush()
-        audit.record(s, actor="cli", action="employee.create", entity="employee",
-                     entity_id=emp.id, payload={"code": codigo, "role": rol})
-    typer.echo(f"Empleado {codigo} creado.")
+        emp = _employee(s, codigo)
+        emp.password_hash = hash_password(_ask_password(mostrar))
+        audit.record(s, actor="cli", action="employee.password", entity="employee",
+                     entity_id=emp.id, payload={})
+    typer.echo(f"Contraseña actualizada para {emp.email}.")
+
+
+@app.command("listar-empleados")
+def list_employees() -> None:
+    """Lista personas con su rol, jornada, supervisor y si tienen contraseña."""
+    try:
+        with session_scope() as s:
+            emps = s.scalars(select(Employee).order_by(Employee.code)).all()
+            rows = [(e.code, e.full_name, e.email, e.role.value,
+                     e.schedule.name if e.schedule else "-",
+                     e.supervisor.email if e.supervisor else "-",
+                     "sí" if e.password_hash else "no", "sí" if e.active else "no")
+                    for e in emps]
+    except OperationalError as exc:
+        _db_error(exc)
+    if not rows:
+        typer.echo("No hay empleados registrados.")
+        return
+    head = ("Código", "Nombre", "Correo", "Rol", "Jornada", "Supervisor", "Contraseña", "Activo")
+    widths = [max(len(str(x)) for x in col) for col in zip(head, *rows, strict=False)]
+    for r in (head, *rows):
+        typer.echo("  ".join(str(v).ljust(w) for v, w in zip(r, widths, strict=False)))
 
 
 @app.command("importar")
 def import_file(archivo: Path, formato: str = typer.Option("csv", help="csv | zkteco")) -> None:
     """Importa un archivo batch de reloj checador."""
+    from presente.ingest.base import IngestError
     from presente.ingest.csv_batch import CsvSource, ZktecoAttlogSource
     from presente.ingest.service import import_from_source
 
+    if not archivo.is_file():
+        _fail(f"No se encontró el archivo {archivo}.")
     settings = get_settings()
     content = archivo.read_bytes()
     src = ZktecoAttlogSource(content, settings.tz) if formato == "zkteco" \
         else CsvSource(content, settings.tz)
-    with session_scope() as s:
-        r = import_from_source(s, src, tz=settings.tz, actor="cli", raw=content,
-                               file_name=archivo.name)
+    try:
+        with session_scope() as s:
+            r = import_from_source(s, src, tz=settings.tz, actor="cli", raw=content,
+                                   file_name=archivo.name)
+    except IngestError as exc:
+        _fail(f"Archivo no válido: {exc}")
+    except OperationalError as exc:
+        _db_error(exc)
     if r.already_imported:
         typer.echo("Este archivo ya se había importado; no se hizo nada.")
         return
@@ -107,6 +279,7 @@ def sync_shifts() -> None:
 @app.command("generar-resumenes")
 def gen_statements(periodo: PeriodType = PeriodType.WEEK,
                    fecha: str = typer.Option("", help="Fecha dentro del periodo (AAAA-MM-DD)")) -> None:
+    """Genera (o actualiza) los resúmenes del periodo para todas las personas activas."""
     from presente.services import statements
 
     settings = get_settings()
@@ -126,9 +299,7 @@ def calculate(codigo: str, desde: str, hasta: str) -> None:
 
     settings = get_settings()
     with session_scope() as s:
-        emp = s.scalar(select(Employee).where(Employee.code == codigo))
-        if emp is None:
-            raise typer.BadParameter("Empleado no encontrado")
+        emp = _employee(s, codigo)
         res = compute(s, emp, date.fromisoformat(desde), date.fromisoformat(hasta), settings.tz)
     typer.echo(json.dumps(res.as_dict(), ensure_ascii=False, indent=2))
 
@@ -143,8 +314,83 @@ def verify_audit() -> None:
     if ok:
         typer.echo("Bitácora íntegra.")
     else:
-        typer.echo(f"ALERTA: la cadena se rompe en el registro {bad}.")
-        raise typer.Exit(code=2)
+        _fail(f"ALERTA: la cadena se rompe en el registro {bad}.", code=2)
+
+
+def _port_free(host: str, port: int) -> bool:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+        try:
+            sock.bind((host, port))
+            return True
+        except OSError:
+            return False
+
+
+@app.command("diagnostico")
+def diagnose() -> None:
+    """Revisa configuración, base de datos y puerto, sin mostrar secretos."""
+    from sqlalchemy.engine import make_url
+
+    from presente.db import get_engine
+
+    ok = True
+
+    def line(good: bool, msg: str) -> None:
+        nonlocal ok
+        ok = ok and good
+        typer.secho(("  [OK]    " if good else "  [FALLA] ") + msg,
+                    fg=typer.colors.GREEN if good else typer.colors.RED)
+
+    typer.echo(f"Presente {__version__} · Python {sys.version.split()[0]}")
+    env = Path.cwd() / ".env"
+    line(env.is_file(), f"Archivo .env en {Path.cwd()}" if env.is_file()
+         else f"No hay .env en {Path.cwd()} (ejecuta los comandos desde la carpeta del proyecto)")
+    try:
+        settings = get_settings()
+    except Exception as exc:  # noqa: BLE001
+        line(False, f"Configuración inválida: {exc}")
+        raise typer.Exit(1) from None
+
+    url = make_url(settings.database_url)
+    pw = url.password or ""
+    line(pw not in ("", "CAMBIAR"),
+         f"Base de datos: {url.render_as_string(hide_password=True)} "
+         f"(contraseña de {len(pw)} caracteres)")
+    try:
+        with get_engine().connect() as conn:
+            conn.execute(text("select 1"))
+            try:
+                rev = conn.execute(text("select version_num from alembic_version")).scalar()
+            except Exception:  # noqa: BLE001
+                rev = None
+        line(True, "Conexión a la base de datos")
+        line(rev is not None, f"Esquema en versión {rev}" if rev
+             else "Tablas sin crear: ejecuta 'presente migrar'")
+        if rev:
+            with session_scope() as s:
+                n_emp = s.scalar(select(func.count(Employee.id)))
+                n_sch = s.scalar(select(func.count(WorkSchedule.id)))
+            typer.echo(f"          {n_emp} empleados, {n_sch} jornadas registradas")
+    except OperationalError as exc:
+        line(False, "Conexión a la base de datos: "
+             + str(getattr(exc, "orig", exc)).splitlines()[0])
+
+    line(len(settings.secret_key) >= 32 and "CAMBIAR" not in settings.secret_key,
+         "PRESENTE_SECRET_KEY configurada")
+    free = _port_free(settings.host, settings.port)
+    line(free, f"Puerto {settings.port} libre en {settings.host}" if free
+         else f"Puerto {settings.port} ocupado por otro programa: cambia PRESENTE_PORT y "
+              "PRESENTE_BASE_URL en .env")
+    line(settings.base_url.rstrip("/").endswith(f":{settings.port}")
+         or settings.base_url.startswith("https://"),
+         f"PRESENTE_BASE_URL = {settings.base_url}")
+    typer.echo(f"  [INFO]  Avisos por: {settings.notifier}"
+               + ("" if settings.notifier == "console" else
+                  " (URL configurada)" if settings.teams_workflow_url else " (FALTA la URL)"))
+    typer.echo(f"  [INFO]  Teams Turnos: {len(settings.team_ids)} equipo(s) configurado(s)")
+    typer.echo("Todo en orden." if ok else "Corrige lo marcado como FALLA.")
+    if not ok:
+        raise typer.Exit(1)
 
 
 @app.command("servir")
@@ -157,9 +403,18 @@ def serve() -> None:
 
     _setup_logging()
     settings = get_settings()
+    if not _port_free(settings.host, settings.port):
+        _fail(f"El puerto {settings.port} ya está en uso por otro programa.\n"
+              f"  Cambia PRESENTE_PORT y PRESENTE_BASE_URL en .env (por ejemplo 8091).")
+    try:
+        app_ = create_app()
+    except RuntimeError as exc:
+        _fail(str(exc))
     if settings.scheduler_enabled:
         scheduler.start(settings)
-    uvicorn.run(create_app(), host=settings.host, port=settings.port)
+    typer.secho(f"Presente disponible en {settings.base_url}  (Ctrl+C para detener)",
+                fg=typer.colors.GREEN)
+    uvicorn.run(app_, host=settings.host, port=settings.port, log_level="warning")
 
 
 if __name__ == "__main__":

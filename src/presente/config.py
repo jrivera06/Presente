@@ -30,9 +30,9 @@ class Settings(BaseSettings):
 
     # Web
     secret_key: str = Field(default="", description="Llave para firmar cookies de sesión")
-    base_url: str = "http://localhost:8000"
+    base_url: str = "http://localhost:8090"
     host: str = "127.0.0.1"
-    port: int = 8000
+    port: int = 8090
 
     # Recordatorios
     reminder_entry_grace_minutes: int = 15

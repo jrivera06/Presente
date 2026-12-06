@@ -1,6 +1,6 @@
 # Estado del proyecto — bitácora de traspaso
 
-**Versión:** 0.1.0 · **Rama de trabajo:** `feat/python-v0.1` · **Última sesión:** 2026-12-05
+**Versión:** 0.1.1 · **Rama de trabajo:** `feat/python-v0.1` · **Última sesión:** 2026-12-05
 
 ## Dónde estamos
 
@@ -17,6 +17,13 @@ Se reescribió Presente en Python (el prototipo anterior en Node.js/Docker qued�
 
 - Archivos creados: todo `src/presente/`, `tests/`, `migrations/`, `docs/`, AGENTS.md, CI.
 - Decisiones: ADR 0001–0006.
+
+## Sesión 2026-12-05 (2) — primera instalación en Windows
+
+Instalado en el equipo de desarrollo (C:\PRESENTE). Problemas encontrados y resueltos en v0.1.1:
+dos PostgreSQL (16 y 17) en puertos distintos, `.env` con la contraseña `CAMBIAR`, contraseña
+corta al crear empleados (pegado con Ctrl+V), puertos 8000 y 8010 ocupados por otras
+aplicaciones (SEPAF). Ver CHANGELOG.md.
 
 ## Pendientes (en orden)
 

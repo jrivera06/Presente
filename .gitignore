@@ -38,3 +38,6 @@ Thumbs.db
 .idea/
 logs/
 *.log
+
+# Respaldos locales de versiones anteriores (rollback manual)
+_respaldos/

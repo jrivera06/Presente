@@ -49,7 +49,8 @@ def job_sync_shifts(settings: Settings) -> None:
 def job_statements(settings: Settings, ptype: PeriodType) -> None:
     ref = datetime.now(settings.tz).date() - timedelta(days=1)  # periodo que acaba de cerrar
     with session_scope() as s:
-        for emp in s.scalars(select(Employee).where(Employee.active.is_(True))):
+        for emp in s.scalars(select(Employee).where(Employee.active.is_(True),
+                                                    Employee.schedule_id.is_not(None))):
             statements.generate(s, emp, ptype, ref, settings.tz)
 
 

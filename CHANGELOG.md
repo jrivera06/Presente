@@ -2,6 +2,24 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y versionado semántico.
 
+## [0.1.2] - 2026-12-05
+
+### Agregado
+- Cuenta de sistema **Recursos Humanos** (código `RH`, rol admin, sin jornada), creada por
+  `presente migrar`; correo configurable con `PRESENTE_RH_EMAIL`.
+- `presente ausencia CODIGO --hasta FECHA | --quitar`: mientras el jefe está ausente, aprueba RH.
+- Regla única de autoridad (`services/authority.py`, ADR 0007).
+- Migración 0002: `employees.away_until`.
+
+### Cambiado
+- RH/admin aprueba y firma como patrón **solo en ausencia del jefe** (antes podía siempre).
+- Avisos de tiempo extra sin jefe disponible llegan a RH (antes no llegaban a nadie del patrón).
+- `asignar-supervisor` impide cadenas circulares y asignar a RH como jefe.
+- `diagnostico` revisa la cuenta RH y su contraseña, y lista a quién atiende RH;
+  `listar-empleados` marca "SIN JEFE -> RH" y "ausente -> RH".
+- El portal lleva a RH directo a "Mi equipo" y le muestra solo lo que le toca aprobar.
+- No se generan resúmenes para cuentas sin jornada.
+
 ## [0.1.1] - 2026-12-05
 
 Mejoras surgidas de la primera instalación en Windows.

@@ -1,7 +1,7 @@
 """Flujos con aprobación electrónica: enmiendas y autorizaciones de tiempo extra.
 
-Reglas:
-- Solo el supervisor asignado (representante del patrón) o un admin puede aprobar.
+Reglas (ver services/authority.py):
+- Aprueba el supervisor asignado; Recursos Humanos solo en ausencia del jefe.
 - Nadie aprueba su propia solicitud.
 - Las horas extra se autorizan solo dentro de los topes legales del año; por defecto solo
   hasta el tope de horas dobles (allow_triple=False) para evitar pagos excesivos.
@@ -21,11 +21,11 @@ from presente.models import (
     OvertimeAuthorization,
     Punch,
     PunchKind,
-    Role,
     Status,
 )
 from presente.rules.engine import max_authorizable_minutes
 from presente.rules.policy import policy_for_year
+from presente.services.authority import AuthorityError, check_can_approve
 from presente.services.timesheet import load_days, week_bounds
 
 
@@ -33,14 +33,11 @@ class WorkflowError(ValueError):
     pass
 
 
-def _check_approver(approver: Employee, employee: Employee) -> None:
-    if approver.id == employee.id:
-        raise WorkflowError("Nadie puede aprobar sus propias solicitudes")
-    if approver.role == Role.ADMIN:
-        return
-    if approver.role == Role.SUPERVISOR and employee.supervisor_id == approver.id:
-        return
-    raise WorkflowError("Solo el supervisor asignado o un administrador puede aprobar")
+def _check_approver(approver: Employee, employee: Employee, today: date | None = None) -> None:
+    try:
+        check_can_approve(approver, employee, today or date.today())
+    except AuthorityError as exc:
+        raise WorkflowError(str(exc)) from None
 
 
 # ---------- Enmiendas (checadas extemporáneas) ----------

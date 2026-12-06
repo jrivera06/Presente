@@ -34,6 +34,9 @@ class Settings(BaseSettings):
     host: str = "127.0.0.1"
     port: int = 8090
 
+    # Cuenta de sistema de Recursos Humanos (superadmin). Se crea sola con `presente migrar`.
+    rh_email: str = "rh@presente.local"
+
     # Recordatorios
     reminder_entry_grace_minutes: int = 15
     reminder_exit_grace_minutes: int = 15

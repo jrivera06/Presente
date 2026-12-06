@@ -1,6 +1,6 @@
 # Estado del proyecto — bitácora de traspaso
 
-**Versión:** 0.1.1 · **Rama de trabajo:** `feat/python-v0.1` · **Última sesión:** 2026-12-05
+**Versión:** 0.1.2 · **Rama de trabajo:** `feat/python-v0.1` · **Última sesión:** 2026-12-05
 
 ## Dónde estamos
 
@@ -24,6 +24,12 @@ Instalado en el equipo de desarrollo (C:\PRESENTE). Problemas encontrados y resu
 dos PostgreSQL (16 y 17) en puertos distintos, `.env` con la contraseña `CAMBIAR`, contraseña
 corta al crear empleados (pegado con Ctrl+V), puertos 8000 y 8010 ocupados por otras
 aplicaciones (SEPAF). Ver CHANGELOG.md.
+
+## Sesión 2026-12-05 (3) — autoridad y Recursos Humanos
+
+Pregunta del responsable: ¿quién revisa al supervisor? Se definió la cuenta de sistema RH
+(superadmin sin jornada que aprueba solo en ausencia del jefe), ausencias temporales y bloqueo de
+cadenas circulares (ADR 0007, v0.1.2, 46 pruebas).
 
 ## Pendientes (en orden)
 

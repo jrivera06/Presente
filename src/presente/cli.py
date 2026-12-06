@@ -89,9 +89,29 @@ def migrate() -> None:
     cfg.set_main_option("sqlalchemy.url", get_settings().database_url.replace("%", "%%"))
     try:
         command.upgrade(cfg, "head")
+        _ensure_hr()
     except OperationalError as exc:
         _db_error(exc)
     typer.echo("Base de datos al día.")
+
+
+def _ensure_hr() -> None:
+    from presente.services.authority import HR_CODE, ensure_hr_account
+
+    email = get_settings().rh_email
+    try:
+        with session_scope() as s:
+            hr, created = ensure_hr_account(s, email)
+            hr_email, has_pw = hr.email, bool(hr.password_hash)
+    except IntegrityError:
+        _fail(f"El correo {email} ya lo usa otra persona. Define PRESENTE_RH_EMAIL en .env con un "
+              "correo exclusivo para la cuenta de Recursos Humanos y vuelve a ejecutar 'presente migrar'.")
+    if created:
+        typer.secho(f"Cuenta de Recursos Humanos lista: código {HR_CODE}, correo {hr_email}.",
+                    fg=typer.colors.GREEN)
+    if not has_pw:
+        typer.secho(f"  Asígnale contraseña para entrar al portal: presente cambiar-contrasena {HR_CODE}",
+                    fg=typer.colors.YELLOW)
 
 
 @app.command("crear-jornada")
@@ -142,6 +162,8 @@ def create_employee(
                 sup = s.scalar(select(Employee).where(Employee.email == supervisor.lower()))
                 if sup is None:
                     _fail(f"No existe el supervisor '{supervisor}'. Créalo primero.")
+                if sup.role != Role.SUPERVISOR:
+                    _fail(f"{sup.email} no tiene rol de supervisor.")
             dup = s.scalar(select(Employee).where(
                 (Employee.code == codigo) | (Employee.email == correo)))
             if dup:
@@ -174,8 +196,13 @@ def assign_supervisor(codigo: str, correo_supervisor: str) -> None:
             _fail(f"No existe el supervisor '{correo_supervisor}'.")
         if sup.id == emp.id:
             _fail("Una persona no puede ser su propio supervisor.")
-        if sup.role not in (Role.SUPERVISOR, Role.ADMIN):
-            _fail(f"{sup.email} no tiene rol de supervisor o admin.")
+        if sup.role != Role.SUPERVISOR:
+            _fail(f"{sup.email} no tiene rol de supervisor. Recursos Humanos no se asigna como "
+                  "jefe: aprueba automáticamente a quien no tenga jefe disponible.")
+        from presente.services.authority import would_create_cycle
+        if would_create_cycle(emp, sup):
+            _fail(f"No se puede: {sup.email} ya depende (directa o indirectamente) de {codigo}. "
+                  "Se formaría una cadena circular en la que se aprobarían entre ellos.")
         before = emp.supervisor_id
         emp.supervisor_id = sup.id
         audit.record(s, actor="cli", action="employee.supervisor", entity="employee",
@@ -200,6 +227,32 @@ def assign_schedule(codigo: str, jornada: str) -> None:
     typer.echo(f"{codigo} ahora tiene la jornada '{jornada}'.")
 
 
+@app.command("ausencia")
+def absence(codigo: str,
+            hasta: str = typer.Option("", help="Último día de ausencia (AAAA-MM-DD)"),
+            quitar: bool = typer.Option(False, help="Termina la ausencia")) -> None:
+    """Marca a un supervisor como ausente: mientras tanto, Recursos Humanos aprueba por él."""
+    from presente import audit
+
+    if not quitar and not hasta:
+        _fail("Indica --hasta AAAA-MM-DD o --quitar.")
+    try:
+        until = None if quitar else date.fromisoformat(hasta)
+    except ValueError:
+        _fail("Fecha inválida; usa AAAA-MM-DD.")
+    with session_scope() as s:
+        emp = _employee(s, codigo)
+        before = emp.away_until
+        emp.away_until = until
+        audit.record(s, actor="cli", action="employee.away", entity="employee",
+                     entity_id=emp.id, payload={"before": before, "after": until})
+        n = s.scalar(select(func.count(Employee.id)).where(Employee.supervisor_id == emp.id))
+    if until:
+        typer.echo(f"{codigo} ausente hasta {until}. Recursos Humanos aprobará a sus {n} persona(s).")
+    else:
+        typer.echo(f"{codigo} vuelve a aprobar a su equipo.")
+
+
 @app.command("cambiar-contrasena")
 def change_password(codigo: str,
                     mostrar: bool = typer.Option(False, help="Mostrar la contraseña al escribirla")
@@ -219,13 +272,28 @@ def change_password(codigo: str,
 @app.command("listar-empleados")
 def list_employees() -> None:
     """Lista personas con su rol, jornada, supervisor y si tienen contraseña."""
+    from presente.services.authority import supervisor_available
+
+    today = date.today()
+
+    def boss(e: Employee) -> str:
+        if e.role == Role.ADMIN:
+            return "(admin)"
+        if e.supervisor is None:
+            return "SIN JEFE -> RH"
+        if supervisor_available(e, today) is None:
+            return f"{e.supervisor.email} (ausente -> RH)"
+        return e.supervisor.email
+
     try:
         with session_scope() as s:
             emps = s.scalars(select(Employee).order_by(Employee.code)).all()
             rows = [(e.code, e.full_name, e.email, e.role.value,
-                     e.schedule.name if e.schedule else "-",
-                     e.supervisor.email if e.supervisor else "-",
-                     "sí" if e.password_hash else "no", "sí" if e.active else "no")
+                     e.schedule.name if e.schedule else "-", boss(e),
+                     "sí" if e.password_hash else "no",
+                     ("sí" if e.active else "no")
+                     + (f" (ausente hasta {e.away_until})" if e.away_until and e.away_until >= today
+                        else ""))
                     for e in emps]
     except OperationalError as exc:
         _db_error(exc)
@@ -367,10 +435,25 @@ def diagnose() -> None:
         line(rev is not None, f"Esquema en versión {rev}" if rev
              else "Tablas sin crear: ejecuta 'presente migrar'")
         if rev:
+            from presente.services.authority import HR_CODE, admins, orphans
+
             with session_scope() as s:
                 n_emp = s.scalar(select(func.count(Employee.id)))
                 n_sch = s.scalar(select(func.count(WorkSchedule.id)))
-            typer.echo(f"          {n_emp} empleados, {n_sch} jornadas registradas")
+                hr = s.scalar(select(Employee).where(Employee.code == HR_CODE))
+                n_admin = len(admins(s))
+                sin_jefe = [e.code for e in orphans(s, date.today())]
+            typer.echo(f"          {n_emp} personas, {n_sch} jornadas registradas")
+            line(hr is not None and hr.role == Role.ADMIN and hr.active,
+                 "Cuenta de Recursos Humanos (RH)" if hr else
+                 "Falta la cuenta de Recursos Humanos: ejecuta 'presente migrar'")
+            if hr is not None:
+                line(bool(hr.password_hash), "RH tiene contraseña" if hr.password_hash else
+                     f"RH sin contraseña: presente cambiar-contrasena {HR_CODE}")
+            line(n_admin >= 1, f"{n_admin} cuenta(s) de administrador activa(s)")
+            if sin_jefe:
+                typer.secho(f"  [AVISO] Sin jefe disponible (las aprueba RH): {', '.join(sin_jefe)}",
+                            fg=typer.colors.YELLOW)
     except OperationalError as exc:
         line(False, "Conexión a la base de datos: "
              + str(getattr(exc, "orig", exc)).splitlines()[0])

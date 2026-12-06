@@ -69,7 +69,18 @@ presente servir                          # http://localhost:8090
 | `presente asignar-supervisor E001 sup@empresa.com` | Asigna o cambia el supervisor. |
 | `presente asignar-jornada E001 Oficina` | Asigna o cambia la jornada. |
 | `presente cambiar-contrasena E001 [--mostrar]` | Asigna o cambia la contraseña del portal (mínimo 12). |
+| `presente ausencia S001 --hasta 2027-01-15` | El jefe se va de vacaciones: mientras tanto aprueba RH (`--quitar` para terminar). |
 | `presente version` | Versión instalada. |
+
+### Quién aprueba qué
+
+- Cada persona la aprueba **su supervisor** (enmiendas, tiempo extra y firma de resúmenes como patrón).
+- **Recursos Humanos** es una cuenta de sistema (código `RH`, rol admin, sin jornada) que
+  `presente migrar` crea sola. Administra el sistema y **aprueba solo en ausencia del jefe**:
+  personas sin jefe, jefe inactivo o marcado como ausente. Asígnale contraseña con
+  `presente cambiar-contrasena RH`.
+- Nadie aprueba lo suyo y no se permiten cadenas circulares (A jefe de B y B jefe de A).
+- `presente diagnostico` y `presente listar-empleados` muestran quién no tiene jefe disponible.
 
 ### Solución de problemas
 

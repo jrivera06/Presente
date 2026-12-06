@@ -19,12 +19,12 @@ from presente.audit import canonical_json, sha256_text
 from presente.models import (
     Employee,
     PeriodType,
-    Role,
     Signature,
     SignerRole,
     Statement,
     StatementStatus,
 )
+from presente.services.authority import AuthorityError, check_can_approve
 from presente.services.timesheet import compute, fortnight_bounds, week_bounds
 from presente.services.workflow import WorkflowError
 
@@ -76,9 +76,10 @@ def sign(session: Session, *, statement: Statement, signer: Employee, accepted: 
         if statement.status != StatementStatus.PENDING_EMPLOYEE:
             raise WorkflowError("Ya firmaste este resumen")
     else:
-        if not (signer.role == Role.ADMIN or
-                (signer.role == Role.SUPERVISOR and owner.supervisor_id == signer.id)):
-            raise WorkflowError("No tienes autorización para firmar este resumen")
+        try:
+            check_can_approve(signer, owner, date.today())
+        except AuthorityError as exc:
+            raise WorkflowError(str(exc)) from None
         if statement.status != StatementStatus.PENDING_EMPLOYER:
             raise WorkflowError("Primero debe firmar la persona trabajadora")
         role = SignerRole.EMPLOYER

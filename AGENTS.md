@@ -83,7 +83,10 @@ docs/                PROYECTO, ARQUITECTURA, ESTADO, decisiones/, integraciones/
 5. **Topes legales** salen de `rules/politicas/mx_lft.yaml`, nunca de números en el código.
 6. **Resúmenes**: se firman sobre el SHA-256 de la foto; si los datos cambian se crea versión
    nueva y la anterior queda `superseded`. Primero firma la persona trabajadora, luego el patrón.
-7. **Nadie aprueba lo propio.** Solo el supervisor asignado o un admin aprueba.
+7. **Nadie aprueba lo propio.** Aprueba el supervisor asignado; **Recursos Humanos** (cuenta de
+   sistema `RH`, rol admin, sin jornada) solo aprueba cuando no hay jefe disponible (sin jefe,
+   jefe inactivo o ausente). La regla vive en `services/authority.py`; no la dupliques. Las
+   cadenas de supervisión no pueden ser circulares.
 8. **Portabilidad de BD**: solo tipos genéricos de SQLAlchemy; fechas en UTC (`UTCDateTime`);
    nada específico de PostgreSQL. Debe poder migrar a MySQL o SQL Server.
 9. **Sin dependencias de nube en el núcleo.** Azure/AWS son destinos de despliegue, no SDKs.

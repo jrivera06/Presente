@@ -5,7 +5,7 @@ Con una jornada 09:00-18:00 y comida a las 14:00 (gracia de 15 min):
 - 14:00  si no hay salida a comida    -> recuerda checar comida
 - 18:00  si no hay salida             -> recuerda checar salida
 - 18:15  si sigue sin salida y no hay tiempo extra aprobado o pendiente
-         -> avisa al supervisor para que autorice o indique la salida, y a la persona
+         -> avisa al supervisor (o a Recursos Humanos si el jefe no está) y a la persona
 
 Cada aviso se envía una sola vez por día (tabla notifications).
 """
@@ -29,6 +29,7 @@ from presente.models import (
     Status,
 )
 from presente.notify import Message, Notifier
+from presente.services.authority import approvers_for
 
 
 @dataclass(frozen=True)
@@ -111,9 +112,9 @@ def run_reminders(session: Session, notifier: Notifier, settings: Settings,
             if r.to_supervisor:
                 msgs = [Message(emp.email, *TEXTS["ot_decision_employee"], kind=r.kind,
                                 link=link)]
-                if emp.supervisor:
+                for approver in approvers_for(session, emp, today):
                     msgs.append(Message(
-                        emp.supervisor.email, "Decisión de tiempo extra pendiente",
+                        approver.email, "Decisión de tiempo extra pendiente",
                         f"{emp.full_name} no ha registrado su salida y no tiene tiempo extra "
                         "autorizado hoy. Autoriza el tiempo extra (si la persona acepta) o "
                         "pídele que registre su salida.", kind=r.kind,

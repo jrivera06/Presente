@@ -36,7 +36,7 @@ def utcnow() -> datetime:
 class Role(enum.StrEnum):
     EMPLOYEE = "employee"
     SUPERVISOR = "supervisor"  # representante del patrón que aprueba
-    ADMIN = "admin"
+    ADMIN = "admin"  # Recursos Humanos / superadmin: sin jornada, aprueba en ausencia del jefe
 
 
 class PunchKind(enum.StrEnum):
@@ -101,6 +101,8 @@ class Employee(Base):
     supervisor_id: Mapped[int | None] = mapped_column(ForeignKey("employees.id"))
     password_hash: Mapped[str | None] = mapped_column(String(300), nullable=True)
     active: Mapped[bool] = mapped_column(Boolean, default=True)
+    # Ausencia temporal (vacaciones, incapacidad, viaje): mientras dure, RH aprueba por esta persona.
+    away_until: Mapped[date | None] = mapped_column(Date, nullable=True)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
     schedule: Mapped[WorkSchedule | None] = relationship()

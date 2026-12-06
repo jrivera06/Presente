@@ -36,6 +36,7 @@ from presente.models import (
 from presente.security import verify_password
 from presente.services import statements as st_svc
 from presente.services import workflow as wf
+from presente.services.authority import can_approve
 from presente.services.timesheet import compute, week_bounds
 
 MAX_UPLOAD = 20 * 1024 * 1024
@@ -108,6 +109,8 @@ def create_app() -> FastAPI:
     @app.get("/portal", response_class=HTMLResponse)
     def portal(request: Request, user: Employee = Depends(current_user),
                db: Session = Depends(get_db)):
+        if user.role == Role.ADMIN and user.schedule_id is None:  # RH: no checa, solo administra
+            return RedirectResponse("/portal/equipo", status_code=303)
         a, b = week_bounds(datetime.now(tz).date())
         week = compute(db, user, a, b, tz).as_dict()
         mine = db.scalars(select(Statement).where(
@@ -155,11 +158,13 @@ def create_app() -> FastAPI:
              db: Session = Depends(get_db)):
         if user.role not in (Role.SUPERVISOR, Role.ADMIN):
             raise HTTPException(403)
-        q = select(Employee).where(Employee.active.is_(True))
-        if user.role == Role.SUPERVISOR:
-            q = q.where(Employee.supervisor_id == user.id)
-        team_ids = [e.id for e in db.scalars(q)]
-        names = {e.id: e.full_name for e in db.scalars(q)}
+        today = datetime.now(tz).date()
+        # Supervisor: su equipo. RH/admin: quienes no tienen jefe disponible (sin jefe, jefe
+        # inactivo o ausente). Nadie se ve a sí mismo.
+        team = [e for e in db.scalars(select(Employee).where(Employee.active.is_(True)))
+                if can_approve(user, e, today)]
+        team_ids = [e.id for e in team]
+        names = {e.id: e.full_name for e in team}
         ams = db.scalars(select(Amendment).where(Amendment.employee_id.in_(team_ids),
                                                  Amendment.status == Status.PENDING)).all()
         ots = db.scalars(select(OvertimeAuthorization).where(

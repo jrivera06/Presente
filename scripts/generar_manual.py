@@ -5,6 +5,7 @@ Uso:  python scripts/generar_manual.py
 
 from __future__ import annotations
 
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -43,7 +44,11 @@ def borders(table) -> None:
 
 
 def main() -> None:
-    subprocess.run(["pandoc", str(SRC), "-o", str(OUT), "--toc", "--toc-depth=2",
+    pandoc = shutil.which("pandoc")
+    if pandoc is None:
+        sys.exit("Instala pandoc (winget install JohnMacFarlane.Pandoc) y vuelve a intentar.")
+    # Argumentos fijos del propio proyecto: no hay entrada externa.
+    subprocess.run([pandoc, str(SRC), "-o", str(OUT), "--toc", "--toc-depth=2",  # noqa: S603
                     "-M", "toc-title=Contenido"], check=True)
     doc = Document(str(OUT))
     by_id = {s.style_id: s for s in doc.styles}

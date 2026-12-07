@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block content %}
+{% set tab = 'respaldos' %}{% include "_sis_nav.html" %}
+<section>
+  <h2>Respaldos de la base de datos</h2>
+  {% if not supported %}
+  <p class="msg">La base de datos configurada no es PostgreSQL. Respalda y restaura con las herramientas de tu motor (MySQL o SQL Server).</p>
+  {% else %}
+  <form method="post" action="/sistemas/respaldos">
+    <input type="hidden" name="token" value="{{ csrf }}">
+    Motivo <input name="motivo" value="manual" maxlength="40" size="20">
+    <button class="primary">Generar respaldo ahora</button>
+  </form>
+  <p><small>Carpeta: {{ backup_dir }}. Cada respaldo incluye su huella SHA-256 para verificar que no esté dañado ni modificado.</small></p>
+  <table>
+    <tr><th>Archivo</th><th>Fecha</th><th>Motivo</th><th class="num">Tamaño</th><th>Huella</th><th>Acciones</th></tr>
+    {% for b in items %}
+    <tr><td><small>{{ b.name }}</small></td><td>{{ b.created.strftime('%d/%m/%Y %H:%M') }}</td><td>{{ b.reason }}</td>
+      <td class="num">{{ ('%.1f MB'|format(b.size / 1048576)) if b.size >= 1048576 else ('%d KB'|format(b.size // 1024 + 1)) }}</td>
+      <td>{% if b.has_hash %}<span class="tag ok">sí</span>{% else %}<span class="tag warn">no</span>{% endif %}</td>
+      <td>
+        <form method="post" action="/sistemas/respaldos/{{ b.name }}/verificar" style="display:inline">
+          <input type="hidden" name="token" value="{{ csrf }}"><button>Verificar</button></form>
+        <a href="/sistemas/respaldos/{{ b.name }}/descargar"><button type="button">Descargar</button></a>
+        <details style="display:inline-block;vertical-align:top"><summary style="cursor:pointer;color:#b3261e">Restaurar…</summary>
+          <form method="post" action="/sistemas/respaldos/{{ b.name }}/restaurar" style="margin-top:6px;padding:8px;border:1px solid #f0c4c0;background:#fdecea;border-radius:6px">
+            <input type="hidden" name="token" value="{{ csrf }}">
+            <small>La base volverá al estado de este respaldo; lo registrado después se perderá
+            (antes se saca un respaldo de seguridad automático). Todas las personas tendrán que volver a iniciar sesión.</small><br>
+            Motivo <input name="motivo" required minlength="5" size="30"><br>
+            Escribe <b>RESTAURAR</b> <input name="confirmacion" required size="12" autocomplete="off">
+            <button class="primary" style="background:#b3261e">Restaurar</button>
+          </form></details>
+      </td></tr>
+    {% else %}<tr><td colspan="6">Aún no hay respaldos. Genera el primero.</td></tr>{% endfor %}
+  </table>
+  {% endif %}
+</section>
+<section>
+  <h3>Bitácora de respaldos</h3>
+  <small>Se guarda en un archivo de la carpeta de respaldos, así que se conserva aunque se restaure la base.</small>
+  <table>
+    <tr><th>Fecha (UTC)</th><th>Evento</th><th>Quién</th><th>Archivo</th><th>Detalle</th></tr>
+    {% set ev = {'backup':'Respaldo','backup_failed':'Respaldo FALLÓ','restore':'Restauración','restore_failed':'Restauración FALLÓ','download':'Descarga'} %}
+    {% for e in log %}
+    <tr><td><small>{{ e.ts }}</small></td><td>{{ ev.get(e.event, e.event) }}</td><td>{{ e.actor }}</td>
+      <td><small>{{ e.file or '' }}</small></td><td><small>{{ e.reason or '' }}{{ ' · seguridad: ' ~ e.safety_backup if e.safety_backup }}{{ e.error or '' }}</small></td></tr>
+    {% else %}<tr><td colspan="5">Sin eventos.</td></tr>{% endfor %}
+  </table>
+</section>
+{% endblock %}

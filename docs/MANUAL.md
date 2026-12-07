@@ -1,6 +1,6 @@
 ---
 title: "Manual de Presente"
-subtitle: "Registro electrónico de jornada laboral · versión 0.2.0"
+subtitle: "Registro electrónico de jornada laboral · versión 0.3.0"
 date: "Diciembre 2026"
 lang: es-MX
 ---
@@ -43,13 +43,15 @@ respete el tiempo personal de cada quien.
 |---|---|
 | Persona trabajadora | Ve su jornada, firma sus resúmenes y registra enmiendas. |
 | Supervisor | Lo mismo que la persona, y además aprueba enmiendas y tiempo extra de su equipo y firma sus resúmenes como patrón. |
-| Recursos Humanos (cuenta `RH`) | Administra el sistema: personas, jornadas, reportes y firmas pendientes. No tiene jornada ni checa. Aprueba **solo cuando el jefe no está**: personas sin jefe, jefe dado de baja o jefe ausente. |
+| Recursos Humanos (cuenta `RH`) | Administra personas, jornadas, reportes y firmas pendientes. No tiene jornada ni checa. Aprueba **solo cuando el jefe no está**: personas sin jefe, jefe dado de baja o jefe ausente. |
+| Sistemas (cuenta `SIS`) | Administra la parte técnica: respaldos, restauraciones, estado del sistema y contraseñas de todas las cuentas (RH, jefes y empleados). No aprueba horas ni ve reportes de asistencia. |
 
 Reglas que el sistema aplica siempre:
 
 - Nadie aprueba ni firma como patrón lo suyo.
 - No se permiten cadenas circulares (A es jefe de B y B es jefe de A).
 - Si el jefe se va de vacaciones, RH lo marca como ausente y mientras tanto RH aprueba por él.
+- **Segregación de funciones:** RH no restaura respaldos ni toca la cuenta de Sistemas, y Sistemas no aprueba ni ve reportes. Así ninguna persona puede, sola, alterar horas y además borrar el rastro.
 
 # 4. Instalación en Windows
 
@@ -87,12 +89,16 @@ Se hace una sola vez por equipo.
    - busca un puerto web libre (8090 o el siguiente);
    - crea las tablas y la cuenta de Recursos Humanos, y al final ejecuta un diagnóstico.
 
-4. **Darle contraseña a Recursos Humanos:**
+4. **Darles contraseña a las cuentas de sistema:**
 
    ```powershell
    .\.venv\Scripts\activate
    presente cambiar-contrasena RH
+   presente cambiar-contrasena SIS
    ```
+
+   `RH` es la cuenta de Recursos Humanos y `SIS` la de Sistemas. Sus correos se definen en `.env`
+   (`PRESENTE_RH_EMAIL` y `PRESENTE_SIS_EMAIL`); usa buzones exclusivos, que no tenga ninguna persona.
 
 # 5. Uso diario
 
@@ -121,7 +127,7 @@ resúmenes). Muestra la dirección, por ejemplo `http://localhost:8090`. Mientra
 abierta, Presente está funcionando. Para detenerlo, presiona `Ctrl+C`.
 
 En un servidor conviene instalarlo como servicio de Windows para que arranque solo (ver
-sección 12).
+sección 13).
 
 ## 5.3 Revisar que todo esté bien
 
@@ -144,18 +150,12 @@ Cuando haya una versión nueva en GitHub:
    ```powershell
    cd C:\PRESENTE
    .\.venv\Scripts\activate
-   $env:PGPASSWORD = 'contraseña-del-usuario-presente'
-   & "C:\Program Files\PostgreSQL\16\bin\pg_dump.exe" -U presente -h localhost -p 5433 -Fc presente -f respaldos\presente_antes_de_actualizar.dump
-   Remove-Item Env:PGPASSWORD
+   presente respaldar --motivo antes_de_actualizar
    ```
 
-   | Línea | Qué hace |
-   |---|---|
-   | `$env:PGPASSWORD = '...'` | Deja la contraseña de la base solo para esta ventana, para que `pg_dump` no la pida. |
-   | `pg_dump ... -f respaldos\...dump` | Copia toda la base de datos a un archivo. Con él se puede regresar si algo sale mal. |
-   | `Remove-Item Env:PGPASSWORD` | Borra la contraseña de la memoria de la ventana. |
-
-   Usa el puerto de tu instalación: es el que aparece en `presente diagnostico`.
+   Copia toda la base a un archivo en la carpeta `respaldos`, con su huella SHA-256. Con él se puede
+   regresar si algo sale mal. (Desde la versión 0.3.0, `presente migrar` también saca un respaldo
+   automático antes de cambiar la base; este paso es una precaución adicional.)
 
 3. **Actualiza.** Ejecuta las líneas **una por una**, presionando Enter después de cada una:
 
@@ -186,7 +186,7 @@ Cuando haya una versión nueva en GitHub:
 4. **Si algo sale mal**, se regresa a la versión anterior:
 
    - Código: `git checkout <versión anterior>` (el número aparece en `CHANGELOG.md` o en GitHub).
-   - Base de datos: `pg_restore` del respaldo del paso 2.
+   - Base de datos: `presente restaurar <archivo> --motivo "..."` con el respaldo del paso 2 (o desde el portal de Sistemas).
    - En la carpeta `_respaldos\` se guarda una copia de los archivos que cambió cada actualización.
 
 # 7. Configuración inicial (Recursos Humanos)
@@ -210,6 +210,7 @@ En `http://localhost:8090` (o la dirección del servidor), con su correo y contr
 - **Mi jornada:** horas de la semana día por día, tiempo extra autorizado y observaciones (por ejemplo, "Entrada sin salida").
 - **Resúmenes para firmar:** botón *Firmar de conformidad* o *No estoy de acuerdo*. Para estar en desacuerdo es obligatorio escribir el motivo.
 - **Registrar una checada olvidada:** tipo, fecha, hora y motivo. Se envía a su jefe para que la apruebe.
+- **Mi contraseña:** cambiarla cuando quiera (pide la actual). Si RH o Sistemas le asignaron una contraseña, el portal le pide cambiarla antes de continuar.
 
 # 9. Portal del supervisor
 
@@ -238,9 +239,32 @@ Los reportes tienen **Descargar CSV (Excel)** e **Imprimir / PDF** (desde el nav
 **Ausencia de un jefe:** en la ficha del supervisor, *Ausente hasta* una fecha. Mientras dure, RH
 aprueba y firma por su equipo. *Terminar ausencia* lo regresa a la normalidad.
 
-# 11. Checadas y recordatorios
+# 11. Portal de Sistemas (`/sistemas`)
 
-## 11.1 Fuentes de checadas
+Entra con la cuenta `SIS`.
+
+| Sección | Qué hace |
+|---|---|
+| Estado | Versión, esquema de la base, bitácora íntegra, herramientas de respaldo encontradas, último respaldo, espacio libre y si el respaldo automático está activo. |
+| Respaldos | **Generar respaldo ahora**, **Verificar** (huella SHA-256 y que el archivo se pueda leer), **Descargar** y **Restaurar**. Abajo, la bitácora de respaldos y restauraciones. |
+| Cuentas y contraseñas | Todas las cuentas (RH, jefes, empleados). **Generar temporal** crea una contraseña que se muestra una sola vez; **Asignar** permite escribirla. En ambos casos la persona debe cambiarla al entrar. |
+
+**Restaurar un respaldo** (con cuidado):
+
+1. En *Respaldos*, abre *Restaurar…* en el archivo deseado.
+2. Escribe el motivo y la palabra **RESTAURAR**.
+3. Presente verifica el archivo, **saca antes un respaldo de seguridad** del estado actual, se pone en
+   mantenimiento (las demás personas ven "en mantenimiento") y restaura todo en una sola operación: si
+   algo falla, la base queda como estaba.
+4. Al terminar, todas las personas deben volver a iniciar sesión. Lo registrado después del respaldo
+   se pierde de la base, pero queda en el respaldo de seguridad.
+
+Solo se pueden restaurar archivos que estén en la carpeta de respaldos; para restaurar uno guardado
+en otro lugar, cópialo primero a esa carpeta (junto con su archivo `.sha256`).
+
+# 12. Checadas y recordatorios
+
+## 12.1 Fuentes de checadas
 
 - **Teams Turnos:** con `presente servir` se sincroniza cada 10 minutos. Para leer Turnos hay que registrar una aplicación en Entra ID con el permiso `Schedule.Read.All`; los pasos están en `docs/integraciones/teams.md`. Para probarlo a mano: `presente sincronizar-turnos`.
 - **Relojes checadores:** se cargan sus archivos:
@@ -252,7 +276,7 @@ aprueba y firma por su equipo. *Terminar ausencia* lo regresa a la normalidad.
 
   El **CSV** debe tener las columnas `empleado`, `fecha_hora` (por ejemplo `2027-01-04 09:01`) y, opcionalmente, `tipo` (E = entrada, S = salida, C = sale a comer, R = regresa). Si no trae el tipo, Presente alterna entrada y salida por persona y día. Un mismo archivo importado dos veces no duplica nada.
 
-## 11.2 Recordatorios (ejemplo con jornada de 9:00 a 18:00)
+## 12.2 Recordatorios (ejemplo con jornada de 9:00 a 18:00)
 
 | Hora | Si... | Aviso |
 |---|---|---|
@@ -264,15 +288,18 @@ aprueba y firma por su equipo. *Terminar ausencia* lo regresa a la normalidad.
 Cada aviso se envía una sola vez al día. Mientras no se configure Teams Workflows
 (`docs/integraciones/teams.md`), los avisos solo se escriben en la ventana de Presente.
 
-# 12. Respaldos y conservación
+# 13. Respaldos y conservación
 
-- La ley y la política de la empresa exigen conservar los registros **al menos 5 años**. Presente nunca borra checadas ni personas.
-- Programa un respaldo diario con `pg_dump` (Programador de tareas de Windows) y guarda copias fuera del equipo.
-- Prueba restaurar un respaldo cada trimestre.
+- La ley y la política de la empresa exigen conservar los registros **al menos 5 años**. Presente nunca borra checadas, personas ni respaldos.
+- **Respaldo automático diario** a la hora de `PRESENTE_BACKUP_HOUR` (02:30 por defecto) mientras Presente esté corriendo. También se respalda antes de cada `presente migrar` y antes de cada restauración.
+- Los respaldos quedan en la carpeta `respaldos` con su huella `.sha256`. **Cópiala a otro equipo o almacenamiento** (un recurso compartido con respaldo, por ejemplo): un respaldo en el mismo disco no protege si el disco falla.
+- Los respaldos contienen datos personales: restringe el acceso a esa carpeta.
+- Prueba restaurar un respaldo cada trimestre, de preferencia en un equipo de pruebas.
+- Si Presente no encuentra `pg_dump`, define `PRESENTE_PG_BIN_DIR` con la carpeta `bin` de la misma versión de tu servidor PostgreSQL.
 - `presente verificar-bitacora` comprueba que nadie haya alterado el historial.
 - Para que Presente arranque solo en un servidor, instálalo como servicio con NSSM: `nssm install Presente "C:\PRESENTE\.venv\Scripts\presente.exe" servir`, con *AppDirectory* = `C:\PRESENTE`.
 
-# 13. Reglas legales que aplica
+# 14. Reglas legales que aplica
 
 | Año | Jornada semanal | Extra dobles | Extra triples | Extra máx. por día | Días con extra | Tope diario total |
 |---|---|---|---|---|---|---|
@@ -286,7 +313,7 @@ Fuente: reforma a la LFT publicada en el DOF el 1 de mayo de 2026. Los valores e
 `src/presente/rules/politicas/mx_lft.yaml` y se ajustan sin programar. Pendiente: validarlos con el
 área legal y con las disposiciones que publique la STPS.
 
-# 14. Referencia de comandos
+# 15. Referencia de comandos
 
 Todos se ejecutan en `C:\PRESENTE` con el entorno activado (`(.venv)`). `presente --help` y
 `presente <comando> --help` muestran la ayuda.
@@ -295,14 +322,18 @@ Todos se ejecutan en `C:\PRESENTE` con el entorno activado (`(.venv)`). `present
 |---|---|---|
 | `version` | Muestra la versión instalada. | `presente version` |
 | `diagnostico` | Revisa configuración, base, RH, puerto y personas sin jefe. | `presente diagnostico` |
-| `migrar` | Crea o actualiza las tablas y la cuenta RH. | `presente migrar` |
+| `migrar` | Crea o actualiza las tablas y las cuentas RH y SIS. Si la base ya tiene datos y hay cambios, antes saca un respaldo (`--sin-respaldo` lo omite). | `presente migrar` |
 | `servir` | Arranca portal y tareas automáticas. | `presente servir` |
 | `crear-jornada` | Crea una jornada. Opciones: `--inicio`, `--fin`, `--comida` (vacío = sin comida), `--minutos-comida`, `--dias` (0 = lunes … 6 = domingo), `--comida-pagada`. | `presente crear-jornada Oficina --inicio 09:00 --fin 18:00 --comida 14:00` |
 | `crear-empleado` | Da de alta a una persona. Opciones: `--jornada`, `--desde`, `--supervisor` (correo), `--rol` (employee, supervisor, admin), `--entra-id`, `--con-contrasena`, `--mostrar`. | `presente crear-empleado E001 "Ana López" ana@empresa.com --jornada Oficina --supervisor jefe@empresa.com --con-contrasena` |
 | `asignar-jornada` | Cambia la jornada a partir de una fecha (`--desde`). | `presente asignar-jornada E001 Matutina --desde 2027-02-01` |
 | `asignar-supervisor` | Asigna o cambia el jefe. | `presente asignar-supervisor E001 jefe@empresa.com` |
 | `ausencia` | Marca al jefe como ausente hasta una fecha (`--hasta`) o termina la ausencia (`--quitar`). | `presente ausencia S001 --hasta 2027-01-15` |
-| `cambiar-contrasena` | Asigna o cambia la contraseña del portal (mínimo 12). `--mostrar` deja ver lo que escribes. | `presente cambiar-contrasena E001` |
+| `cambiar-contrasena` | Asigna la contraseña del portal de cualquier cuenta (mínimo 12). `--mostrar` deja ver lo que escribes; `--forzar-cambio` obliga a cambiarla al entrar. Es el acceso de emergencia de Sistemas. | `presente cambiar-contrasena SIS` |
+| `respaldar` | Saca un respaldo de la base (PostgreSQL) a la carpeta de respaldos. | `presente respaldar --motivo cierre_quincena` |
+| `respaldos` | Lista los respaldos disponibles. | `presente respaldos` |
+| `verificar-respaldo` | Comprueba la huella SHA-256 y que el archivo se pueda leer. | `presente verificar-respaldo presente_20270104_023000_automatico.dump` |
+| `restaurar` | Restaura un respaldo; antes saca uno de seguridad. Pide escribir RESTAURAR. | `presente restaurar presente_20270104_023000_automatico.dump --motivo "error en carga"` |
 | `listar-empleados` | Lista personas con rol, jornada, jefe y acceso. | `presente listar-empleados` |
 | `importar` | Carga un archivo de reloj (`--formato csv` o `zkteco`). | `presente importar checadas.csv` |
 | `sincronizar-turnos` | Descarga ahora las checadas de Teams Turnos. | `presente sincronizar-turnos` |
@@ -310,7 +341,7 @@ Todos se ejecutan en `C:\PRESENTE` con el entorno activado (`(.venv)`). `present
 | `calcular` | Muestra el cálculo de una persona entre dos fechas (formato técnico). | `presente calcular E001 2027-01-04 2027-01-10` |
 | `verificar-bitacora` | Comprueba que el historial no haya sido alterado. | `presente verificar-bitacora` |
 
-# 15. Solución de problemas
+# 16. Solución de problemas
 
 | Síntoma | Qué hacer |
 |---|---|
@@ -324,14 +355,18 @@ Todos se ejecutan en `C:\PRESENTE` con el entorno activado (`(.venv)`). `present
 | No puedo cambiar la jornada de alguien desde cierta fecha | Ese periodo ya está firmado por ambas partes. Asígnala a partir del día siguiente al último periodo firmado. |
 | No puedo editar una jornada | Ya está asignada. Duplícala, ajusta la copia y asígnala con fecha de vigencia. |
 | RH no puede aprobar algo | La persona tiene jefe disponible: lo aprueba su jefe. RH solo aprueba si no hay jefe, si está dado de baja o si está marcado como ausente. |
+| "No se encontró pg_dump" o "el servidor es PostgreSQL X y solo se encontró…" | Define `PRESENTE_PG_BIN_DIR` en `.env` con la carpeta `bin` de la misma versión del servidor (por ejemplo `C:\Program Files\PostgreSQL\16\bin`). |
+| El portal pide cambiar la contraseña | Fue asignada por RH o Sistemas. Escribe la actual (la temporal) y una nueva de al menos 12 caracteres. |
+| El portal dice "en mantenimiento" | Se está restaurando un respaldo. Espera unos minutos. |
+| Olvidé la contraseña de RH o de Sistemas | En el servidor: `presente cambiar-contrasena RH` (o `SIS`) con `--mostrar`. Sistemas también puede cambiar la de RH desde su portal. |
 
-# 16. Archivos importantes
+# 17. Archivos importantes
 
 | Archivo o carpeta | Qué es |
 |---|---|
-| `.env` | Configuración: base de datos, llave, puerto, correo de RH y datos de Teams. Contiene contraseñas: no se comparte ni se sube a GitHub. |
+| `.env` | Configuración: base de datos, llave, puerto, correos de RH y Sistemas, respaldos y datos de Teams. Contiene contraseñas: no se comparte ni se sube a GitHub. |
 | `.env.vN.bak` | Copias del `.env` antes de cada cambio. |
-| `respaldos\` | Respaldos de la base de datos (`pg_dump`). |
+| `respaldos\` | Respaldos de la base (`.dump`), su huella (`.sha256`) y `bitacora_respaldos.log` (quién respaldó, descargó o restauró). |
 | `_respaldos\vX.Y.Z\` | Copia de los archivos del programa antes de cada actualización. |
 | `docs\MANUAL.md` | Este manual (también en Word: `docs\Manual_Presente.docx`). |
 | `docs\integraciones\teams.md` | Pasos para conectar Teams Turnos y los avisos. |

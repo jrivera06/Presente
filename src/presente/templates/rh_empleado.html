@@ -26,7 +26,9 @@
   <h2>{{ emp.full_name }} <small>({{ emp.code }})</small>
     {% if emp.active %}<span class="tag ok">Activo</span>{% else %}<span class="tag off">Baja</span>{% endif %}
     {% if emp.away_until and emp.away_until >= today %}<span class="tag warn">Ausente hasta {{ emp.away_until.strftime('%d/%m/%Y') }}</span>{% endif %}</h2>
-  {% if is_hr %}<p class="msg">Cuenta de sistema de Recursos Humanos: siempre es administrador, no lleva jornada y no se puede dar de baja.</p>{% endif %}
+  {% if is_sis %}<p class="msg">Cuenta de sistema de Sistemas/TI: se administra desde el módulo de Sistemas (respaldos y contraseñas). Recursos Humanos no puede modificarla.</p>
+  {% elif is_hr %}<p class="msg">Cuenta de sistema de Recursos Humanos: siempre es administrador, no lleva jornada y no se puede dar de baja.</p>{% endif %}
+  {% if not is_sis %}
   <form method="post" action="/rh/empleados/{{ emp.id }}">
     <input type="hidden" name="token" value="{{ csrf }}">
     <div class="grid2">
@@ -43,6 +45,7 @@
     <p><button class="primary">Guardar datos</button>
        <a href="/rh/kardex?empleado={{ emp.id }}">Ver kardex</a></p>
   </form>
+  {% endif %}
 </section>
 
 {% if not is_hr %}
@@ -65,6 +68,7 @@
 </section>
 {% endif %}
 
+{% if not is_sis %}
 <section>
   <h3>Acceso y estado</h3>
   <form method="post" action="/rh/empleados/{{ emp.id }}/contrasena">
@@ -88,6 +92,8 @@
     {% else %}<button name="active" value="1">Reactivar</button>{% endif %}
   </form>
   {% endif %}
+  <p><small>Al asignar una contraseña aquí, la persona deberá cambiarla en su primer ingreso.</small></p>
 </section>
+{% endif %}
 {% endif %}
 {% endblock %}

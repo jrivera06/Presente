@@ -194,5 +194,7 @@ Write-Paso "Diagnostico"
 Write-Host "`nListo. Para usar Presente en una ventana nueva:" -ForegroundColor Cyan
 Write-Host "   cd $root"
 Write-Host "   .\.venv\Scripts\activate"
+Write-Host "   presente cambiar-contrasena RH    # Recursos Humanos"
+Write-Host "   presente cambiar-contrasena SIS   # Sistemas (respaldos y contrasenas)"
 Write-Host "   presente --help"
 Write-Host "   presente servir      # http://localhost:$puertoWeb"

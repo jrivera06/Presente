@@ -36,6 +36,14 @@ class Settings(BaseSettings):
 
     # Cuenta de sistema de Recursos Humanos (superadmin). Se crea sola con `presente migrar`.
     rh_email: str = "rh@presente.local"
+    # Cuenta de sistema de Sistemas/TI (respaldos y contraseñas). Se crea con `presente migrar`.
+    sis_email: str = "sistemas@presente.local"
+
+    # Respaldos (solo PostgreSQL). La carpeta es relativa a donde se ejecuta Presente.
+    backup_dir: str = "respaldos"
+    backup_auto: bool = True
+    backup_hour: str = "02:30"  # respaldo diario automático (hora local)
+    pg_bin_dir: str = ""  # carpeta de pg_dump/pg_restore; vacío = detectar
 
     # Recordatorios
     reminder_entry_grace_minutes: int = 15

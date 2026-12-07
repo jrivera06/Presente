@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block content %}
+{% set tab = 'inicio' %}{% include "_sis_nav.html" %}
+<h2>Sistemas</h2>
+<div class="cards">
+  <div class="card"><b>{{ version }}</b>versión de Presente</div>
+  <a class="card" href="/sistemas/respaldos"><b>{{ n_backups }}</b>respaldos en la carpeta</a>
+  <div class="card"><b>{{ '%.1f'|format(free_gb) }} GB</b>libres en el disco de respaldos</div>
+  <a class="card" href="/sistemas/cuentas"><b>{{ no_pw }}</b>cuentas activas sin contraseña</a>
+</div>
+<section style="margin-top:20px">
+  <h3>Estado del sistema</h3>
+  <table>
+    <tr><th></th><th>Revisión</th><th>Resultado</th></tr>
+    {% for ok, name, detail in checks %}
+    <tr><td>{% if ok is none %}<span class="tag">Info</span>{% elif ok %}<span class="tag ok">OK</span>{% else %}<span class="tag off">Revisar</span>{% endif %}</td>
+      <td>{{ name }}</td><td>{{ detail }}</td></tr>
+    {% endfor %}
+    <tr><td><span class="tag">Info</span></td><td>Base de datos</td><td><small>{{ db_label }}</small></td></tr>
+    <tr><td><span class="tag">Info</span></td><td>Carpeta de respaldos</td><td><small>{{ backup_dir }}</small></td></tr>
+    <tr><td>{% if auto %}<span class="tag ok">OK</span>{% else %}<span class="tag warn">Apagado</span>{% endif %}</td>
+      <td>Respaldo automático diario</td><td>{{ 'Activo a las ' ~ hour ~ ' (mientras Presente esté corriendo)' if auto else 'Desactivado (PRESENTE_BACKUP_AUTO)' }}</td></tr>
+  </table>
+  <p><small>Recomendación: copia la carpeta de respaldos a otro equipo o almacenamiento (por ejemplo, un recurso compartido con respaldo) y conserva al menos 5 años. Los respaldos contienen datos personales: restringe su acceso.</small></p>
+</section>
+{% endblock %}

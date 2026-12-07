@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block content %}
+{% set tab = 'cuentas' %}{% include "_sis_nav.html" %}
+<section style="max-width:560px">
+  <h2>Contraseña temporal</h2>
+  <p>Para <b>{{ target.full_name }}</b> ({{ target.email }}):</p>
+  <p style="font-family:Consolas,monospace;font-size:26px;letter-spacing:2px;background:#eef1f4;padding:12px;border-radius:6px;text-align:center">{{ password }}</p>
+  <p class="msg">Se muestra <b>solo esta vez</b>. Entrégala por un canal seguro (en persona o por mensaje directo), nunca por correo a una lista. Al entrar, la persona deberá cambiarla.</p>
+  <p><a href="/sistemas/cuentas">← Volver a cuentas</a></p>
+</section>
+{% endblock %}

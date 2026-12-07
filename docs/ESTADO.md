@@ -1,6 +1,6 @@
 # Estado del proyecto — bitácora de traspaso
 
-**Versión:** 0.2.0 · **Rama de trabajo:** `feat/python-v0.1` · **Última sesión:** 2026-12-07
+**Versión:** 0.3.0 · **Rama de trabajo:** `feat/python-v0.1` · **Última sesión:** 2026-12-07
 
 ## Dónde estamos
 
@@ -40,6 +40,16 @@ de una base existente.
 Ideas siguientes para RH: recordatorio por Teams a quien tiene firmas pendientes, reporte para
 la autoridad (PDF por persona/periodo con firmas), exportación a nómina, carga masiva de
 empleados por CSV, reportes del equipo para supervisores.
+
+## Sesión 2026-12-07 (2) — módulo de Sistemas
+
+Respaldos/restauración PostgreSQL desde portal y consola, cuenta SIS, contraseñas temporales y
+cambio obligatorio (ADR 0009, migración 0004). 64 pruebas + integración real en PostgreSQL 16
+(respaldo, verificación, alteración detectada, restauración, bitácora íntegra).
+
+Pendiente sugerido: copiar automáticamente la carpeta de respaldos a un recurso compartido,
+bloqueo de cuenta tras intentos fallidos de inicio de sesión, y aviso por Teams si falla el
+respaldo automático.
 
 ## Pendientes (en orden)
 

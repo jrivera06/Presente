@@ -73,6 +73,7 @@ presente servir                          # http://localhost:8090
 | `presente asignar-jornada E001 Oficina --desde 2027-01-04` | Asigna o cambia la jornada a partir de una fecha. |
 | `presente cambiar-contrasena E001 [--mostrar]` | Asigna o cambia la contraseña del portal (mínimo 12). |
 | `presente ausencia S001 --hasta 2027-01-15` | El jefe se va de vacaciones: mientras tanto aprueba RH (`--quitar` para terminar). |
+| `presente respaldar` / `respaldos` / `verificar-respaldo` / `restaurar` | Respaldos de la base desde la consola. |
 | `presente version` | Versión instalada. |
 
 ### Módulo de Recursos Humanos (portal `/rh`)
@@ -88,6 +89,14 @@ Entra con la cuenta `RH`. Desde el navegador puedes:
 | **Horas extra** | Por persona y periodo (o por equipo): ordinarias, extra dobles y triples, tiempo que rebasa el tope legal y tiempo fuera de jornada sin autorizar. CSV para Excel o imprimir/PDF. |
 | **Kardex** | Asistencia día por día de una persona: horario, checadas (con marca de enmienda), horas, extra, observaciones, enmiendas y estado de firmas. CSV o imprimir/PDF. |
 | **Firmas pendientes** | Quién debe firmar (la persona o su jefe/RH), cuántos días lleva pendiente e inconformidades. CSV. Botón para generar resúmenes a mano. |
+
+### Módulo de Sistemas (portal `/sistemas`)
+
+Entra con la cuenta `SIS` (Sistemas/TI). Estado del sistema; **respaldos** (generar, verificar con
+SHA-256, descargar y **restaurar** con respaldo de seguridad previo y modo mantenimiento); y
+**contraseñas** de RH, jefes y empleados (asignar o generar temporal; la persona la cambia al entrar).
+Sistemas no aprueba ni ve reportes de asistencia, y RH no restaura respaldos (segregación de funciones).
+Respaldo automático diario a las 02:30 y antes de cada `presente migrar`.
 
 ### Quién aprueba qué
 

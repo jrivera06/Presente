@@ -52,6 +52,16 @@ def create_app() -> FastAPI:
     if len(settings.secret_key) < 32:
         raise RuntimeError("Define PRESENTE_SECRET_KEY (mínimo 32 caracteres) en .env")
     app = FastAPI(title="Presente", version=__version__)
+    from presente.services.backup import MAINTENANCE
+
+    @app.middleware("http")
+    async def maintenance_mode(request: Request, call_next):
+        if MAINTENANCE.is_set() and request.url.path != "/api/health":
+            return HTMLResponse("<h2 style='font-family:sans-serif'>Presente está en mantenimiento "
+                                "(restauración de respaldo). Intenta de nuevo en unos minutos.</h2>",
+                                status_code=503)
+        return await call_next(request)
+
     app.add_middleware(SessionMiddleware, secret_key=settings.secret_key,
                        same_site="strict", https_only=settings.base_url.startswith("https"),
                        max_age=8 * 3600)
@@ -67,6 +77,8 @@ def create_app() -> FastAPI:
         user = db.get(Employee, uid) if uid else None
         if user is None or not user.active:
             raise HTTPException(status_code=303, headers={"Location": "/login"})
+        if user.must_change_password and not request.url.path.startswith("/cuenta"):
+            raise HTTPException(status_code=303, headers={"Location": "/cuenta/contrasena"})
         return user
 
     def csrf(request: Request) -> str:
@@ -98,6 +110,8 @@ def create_app() -> FastAPI:
             return render(request, "login.html", error="Correo o contraseña incorrectos")
         request.session.clear()
         request.session["uid"] = user.id
+        if user.must_change_password:
+            return RedirectResponse("/cuenta/contrasena", status_code=303)
         return RedirectResponse("/portal", status_code=303)
 
     @app.post("/logout")
@@ -114,6 +128,8 @@ def create_app() -> FastAPI:
                db: Session = Depends(get_db)):
         if user.role == Role.ADMIN and user.schedule_id is None:  # RH: no checa, solo administra
             return RedirectResponse("/rh", status_code=303)
+        if user.role == Role.SYSTEMS:
+            return RedirectResponse("/sistemas", status_code=303)
         a, b = week_bounds(datetime.now(tz).date())
         week = compute(db, user, a, b, tz).as_dict()
         mine = db.scalars(select(Statement).where(
@@ -231,10 +247,30 @@ def create_app() -> FastAPI:
             return RedirectResponse(f"/portal/equipo?msg={exc}", status_code=303)
         return RedirectResponse("/portal/equipo?msg=Solicitud resuelta", status_code=303)
 
+    @app.get("/cuenta/contrasena", response_class=HTMLResponse)
+    def my_password_form(request: Request, user: Employee = Depends(current_user)):
+        return render(request, "cuenta.html", user=user, msg=request.query_params.get("msg"))
+
+    @app.post("/cuenta/contrasena")
+    def my_password(request: Request, token: str = Form(...), current: str = Form(""),
+                    new: str = Form(...), confirm: str = Form(...),
+                    user: Employee = Depends(current_user), db: Session = Depends(get_db)):
+        from presente.services.accounts import AccountError, change_own_password
+
+        check_csrf(request, token)
+        try:
+            change_own_password(db, user, current, new, confirm)
+        except AccountError as exc:
+            return render(request, "cuenta.html", user=user, msg=str(exc))
+        return RedirectResponse("/portal?msg=Contraseña actualizada", status_code=303)
+
     from presente.web_rh import register_rh_routes
+    from presente.web_sis import register_sis_routes
 
     register_rh_routes(app, get_db=get_db, current_user=current_user, render=render,
                        check_csrf=check_csrf, tz=tz)
+    register_sis_routes(app, get_db=get_db, current_user=current_user, render=render,
+                        check_csrf=check_csrf, tz=tz)
 
     @app.post("/api/import")
     async def api_import(request: Request, fmt: str = Form("csv"),

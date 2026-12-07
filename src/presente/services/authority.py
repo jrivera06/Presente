@@ -17,10 +17,13 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from presente import audit
-from presente.models import Employee, Role
+from presente.models import SYSTEM_ROLES, Employee, Role
 
 HR_CODE = "RH"
 HR_NAME = "Recursos Humanos"
+SIS_CODE = "SIS"
+SIS_NAME = "Sistemas"
+SYSTEM_CODES = (HR_CODE, SIS_CODE)
 
 
 class AuthorityError(ValueError):
@@ -104,5 +107,23 @@ def ensure_hr_account(session: Session, email: str) -> tuple[Employee, bool]:
 
 def orphans(session: Session, today: date) -> list[Employee]:
     """Personas activas (no admins) sin supervisor disponible: las atiende RH."""
-    q = select(Employee).where(Employee.active.is_(True), Employee.role != Role.ADMIN)
+    q = select(Employee).where(Employee.active.is_(True), Employee.role.not_in(SYSTEM_ROLES))
     return [e for e in session.scalars(q) if supervisor_available(e, today) is None]
+
+
+def ensure_systems_account(session: Session, email: str) -> tuple[Employee, bool]:
+    """Garantiza la cuenta de sistema de Sistemas/TI (sin jornada; respaldos y contraseñas)."""
+    sis = session.scalar(select(Employee).where(Employee.code == SIS_CODE))
+    if sis is not None:
+        changed = False
+        if sis.role != Role.SYSTEMS or not sis.active:
+            sis.role, sis.active, changed = Role.SYSTEMS, True, True
+            audit.record(session, actor="sistema", action="employee.sis_restore",
+                         entity="employee", entity_id=sis.id, payload={})
+        return sis, changed
+    sis = Employee(code=SIS_CODE, full_name=SIS_NAME, email=email.strip().lower(), role=Role.SYSTEMS)
+    session.add(sis)
+    session.flush()
+    audit.record(session, actor="sistema", action="employee.sis_create", entity="employee",
+                 entity_id=sis.id, payload={"email": sis.email})
+    return sis, True

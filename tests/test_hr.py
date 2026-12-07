@@ -108,7 +108,7 @@ def test_cuenta_rh_protegida(session, people):
     with pytest.raises(hr.HRError):
         hr.update_employee(session, rh, name="RH", email=rh.email, role=Role.EMPLOYEE,
                            supervisor_id=None, entra_id=None, actor="rh")
-    with pytest.raises(hr.HRError, match="no lleva jornada"):
+    with pytest.raises(hr.HRError, match="no llevan jornada"):
         hr.assign_schedule(session, rh, people["schedule"], MON, "rh")
 
 

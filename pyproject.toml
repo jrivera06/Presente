@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "presente"
-version = "0.2.0"
+version = "0.3.0"
 description = "Presente: motor central de registro electrónico de jornada (LFT art. 132 fr. XXXIV)"
 readme = "README.md"
 requires-python = ">=3.12"

@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block content %}
+{% set tab = 'cuentas' %}{% include "_sis_nav.html" %}
+{% set roles = {'employee':'Empleado','supervisor':'Supervisor','admin':'Recursos Humanos','systems':'Sistemas'} %}
+<section>
+  <h2>Cuentas y contraseñas</h2>
+  <form method="get" style="margin-bottom:10px">
+    <input name="q" value="{{ q }}" placeholder="Nombre, código o correo" size="30">
+    <select name="rol"><option value="">Todos los roles</option>{% for k, v in roles.items() %}<option value="{{ k }}" {{ 'selected' if rol == k }}>{{ v }}</option>{% endfor %}</select>
+    <button>Buscar</button>
+  </form>
+  <small>"Generar temporal" crea una contraseña que se muestra una sola vez; la persona debe cambiarla al entrar. Tu propia contraseña se cambia en "Mi contraseña".</small>
+  <table>
+    <tr><th>Código</th><th>Nombre</th><th>Rol</th><th>Estado</th><th>Contraseña</th><th>Acciones</th></tr>
+    {% for e in rows %}
+    <tr><td>{{ e.code }}</td><td>{{ e.full_name }}<br><small>{{ e.email }}</small></td><td>{{ roles[e.role] }}</td>
+      <td>{% if e.active %}<span class="tag ok">Activo</span>{% else %}<span class="tag off">Baja</span>{% endif %}</td>
+      <td>{% if not e.password_hash %}<span class="tag">sin contraseña</span>{% elif e.must_change_password %}<span class="tag warn">debe cambiarla</span>{% else %}<span class="tag ok">asignada</span>{% endif %}</td>
+      <td>{% if e.id != user.id %}
+        <form method="post" action="/sistemas/cuentas/{{ e.id }}/temporal" style="display:inline">
+          <input type="hidden" name="token" value="{{ csrf }}"><button>Generar temporal</button></form>
+        <details style="display:inline-block;vertical-align:top"><summary style="cursor:pointer">Asignar…</summary>
+          <form method="post" action="/sistemas/cuentas/{{ e.id }}/contrasena" style="margin-top:6px">
+            <input type="hidden" name="token" value="{{ csrf }}">
+            <input type="password" name="password" minlength="12" required placeholder="Mínimo 12" autocomplete="new-password">
+            <label class="inline"><input type="checkbox" name="forzar" value="1" checked> Debe cambiarla al entrar</label>
+            <button class="primary">Guardar</button></form></details>
+        {% else %}<a href="/cuenta/contrasena">Mi contraseña</a>{% endif %}</td></tr>
+    {% else %}<tr><td colspan="6">Sin resultados.</td></tr>{% endfor %}
+  </table>
+</section>
+{% endblock %}

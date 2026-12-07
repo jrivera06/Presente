@@ -58,6 +58,10 @@ src/presente/
   scheduler.py       tareas programadas (APScheduler)
   web.py, templates/ portal y API (FastAPI + Jinja2)
   web_rh.py          portal de Recursos Humanos (/rh), solo rol admin
+  web_sis.py         portal de Sistemas (/sistemas), solo rol systems
+  maintenance.py     migrar y cuentas de sistema (RH, SIS)
+  services/backup.py respaldos y restauración (pg_dump / pg_restore)
+  services/accounts.py contraseñas y cambio obligatorio
   cli.py             comandos `presente ...`
 migrations/          Alembic
 tests/               pytest, datos ficticios
@@ -93,11 +97,16 @@ docs/                PROYECTO, ARQUITECTURA, ESTADO, decisiones/, integraciones/
    valid_from)`; nunca cambies `Employee.schedule_id` directamente ni edites una jornada en uso.
    El cálculo usa la jornada vigente de cada día (`hr.schedule_resolver`). No se permite que una
    asignación empiece dentro de un periodo ya firmado.
-9. **Bajas, no borrados.** Las personas se dan de baja (`active=False`); nunca se eliminan.
-10. **Portabilidad de BD**: solo tipos genéricos de SQLAlchemy; fechas en UTC (`UTCDateTime`);
+9. **Segregación de funciones.** RH (rol admin) administra personas y aprueba en ausencia del
+   jefe; Sistemas (rol systems) administra respaldos y contraseñas y **no** aprueba ni ve reportes
+   de asistencia. Las cuentas de sistema (RH, SIS) no tienen jornada (`SYSTEM_ROLES`).
+   Restaurar solo con `services.backup.restore_backup` (respaldo previo obligatorio).
+   Nunca pongas la contraseña de la base en la línea de comandos ni en bitácoras.
+10. **Bajas, no borrados.** Las personas se dan de baja (`active=False`); nunca se eliminan.
+11. **Portabilidad de BD**: solo tipos genéricos de SQLAlchemy; fechas en UTC (`UTCDateTime`);
    nada específico de PostgreSQL. Debe poder migrar a MySQL o SQL Server.
-11. **Sin dependencias de nube en el núcleo.** Azure/AWS son destinos de despliegue, no SDKs.
-12. **Tono humano.** Los mensajes al personal son respetuosos y explican el porqué; el objetivo
+12. **Sin dependencias de nube en el núcleo.** Azure/AWS son destinos de despliegue, no SDKs.
+13. **Tono humano.** Los mensajes al personal son respetuosos y explican el porqué; el objetivo
     es cuidar el tiempo de las personas, no vigilarlas.
 
 ## 6. Seguridad (obligatorio)

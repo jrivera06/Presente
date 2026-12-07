@@ -2,6 +2,24 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y versionado semántico.
 
+## [0.3.0] - 2026-12-07
+
+### Agregado
+- **Módulo de Sistemas** (`/sistemas`, rol `systems`, cuenta `SIS` creada por `migrar`): estado del
+  sistema, respaldos (generar, verificar, descargar, restaurar) y contraseñas de todas las cuentas.
+- Respaldos PostgreSQL con huella SHA-256 y bitácora en archivo; automático diario
+  (`PRESENTE_BACKUP_HOUR`), antes de `migrar` y antes de restaurar.
+- Restauración segura: verificación, respaldo de seguridad, modo mantenimiento y una sola transacción.
+- Comandos `respaldar`, `respaldos`, `verificar-respaldo`, `restaurar`; `migrar --sin-respaldo`;
+  `cambiar-contrasena --forzar-cambio`.
+- "Mi contraseña" para todas las personas; cambio obligatorio cuando RH o Sistemas asignan la
+  contraseña (migración 0004). Contraseñas temporales que se muestran una sola vez.
+- ADR 0009. Prueba de integración real con PostgreSQL (`PRESENTE_TEST_PG_URL`).
+
+### Cambiado
+- Las cuentas de sistema (RH y SIS) no aparecen en reportes, firmas ni listados de asistencia.
+- RH no puede modificar la cuenta de Sistemas; Sistemas no aprueba ni entra a `/rh`.
+
 ## [0.2.0] - 2026-12-07
 
 ### Agregado

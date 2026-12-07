@@ -18,9 +18,9 @@ from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
-from presente.models import Employee, PeriodType, Role, WorkSchedule
+from presente.models import SYSTEM_ROLES, Employee, PeriodType, Role, WorkSchedule
 from presente.services import hr
-from presente.services.authority import HR_CODE, orphans
+from presente.services.authority import SYSTEM_CODES, orphans
 from presente.services.timesheet import fortnight_bounds
 
 
@@ -68,8 +68,8 @@ def register_rh_routes(app: FastAPI, *, get_db, current_user, render, check_csrf
         pend = hr.pending_signatures(db, today())
         return render(request, "rh_inicio.html", user=user,
                       active=db.query(Employee).filter(Employee.active.is_(True),
-                                                       Employee.role != Role.ADMIN).count(),
-                      sin_jefe=[e for e in orphans(db, today()) if e.code != HR_CODE],
+                                                       Employee.role.not_in(SYSTEM_ROLES)).count(),
+                      sin_jefe=[e for e in orphans(db, today()) if e.code not in SYSTEM_CODES],
                       pend_emp=sum(1 for p in pend if p.waiting_for == "employee"),
                       pend_jefe=sum(1 for p in pend if p.waiting_for == "employer"),
                       disputas=sum(1 for p in pend if p.waiting_for == "disputed"),
@@ -130,7 +130,8 @@ def register_rh_routes(app: FastAPI, *, get_db, current_user, render, check_csrf
                       schedules=schedules(db), history=hr.schedule_history(db, emp.id),
                       current=hr.schedule_on(db, emp, today()), team=hr.team_size(db, emp.id),
                       signed_until=hr.last_signed_day(db, emp.id), today=today(),
-                      is_hr=emp.code == HR_CODE, msg=request.query_params.get("msg"))
+                      is_hr=emp.code in SYSTEM_CODES, is_sis=emp.role == Role.SYSTEMS,
+                      msg=request.query_params.get("msg"))
 
     @app.post("/rh/empleados/{eid}")
     def rh_employee_update(request: Request, eid: int, token: str = Form(...),
@@ -321,7 +322,7 @@ def register_rh_routes(app: FastAPI, *, get_db, current_user, render, check_csrf
         t = today()
         a = _parse_date(desde, t.replace(day=1))
         b = _parse_date(hasta, t)
-        emps = list(db.scalars(select(Employee).where(Employee.role != Role.ADMIN).order_by(
+        emps = list(db.scalars(select(Employee).where(Employee.role.not_in(SYSTEM_ROLES)).order_by(
             Employee.full_name)))
         k, error = None, None
         if empleado:

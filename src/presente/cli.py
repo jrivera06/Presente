@@ -78,17 +78,29 @@ def version() -> None:
 
 
 @app.command("migrar")
-def migrate() -> None:
-    """Crea o actualiza las tablas (alembic upgrade head)."""
-    from alembic import command
-    from alembic.config import Config
+def migrate(sin_respaldo: bool = typer.Option(False, help="No sacar respaldo antes de actualizar")) -> None:
+    """Crea o actualiza las tablas y las cuentas de sistema (RH y SIS).
 
-    root = Path(__file__).resolve().parents[2]
-    cfg = Config(str(root / "alembic.ini"))
-    cfg.set_main_option("script_location", str(root / "migrations"))
-    cfg.set_main_option("sqlalchemy.url", get_settings().database_url.replace("%", "%%"))
+    Si la base ya tiene datos y hay cambios pendientes, antes saca un respaldo automático.
+    """
+    from presente.maintenance import schema_status, upgrade_head
+    from presente.services import backup
+
+    settings = get_settings()
     try:
-        command.upgrade(cfg, "head")
+        current, head, has_tables = schema_status(settings.database_url)
+        if has_tables and current != head and not sin_respaldo:
+            if backup.is_supported(settings):
+                try:
+                    b = backup.create_backup(settings, "antes_de_migrar", "cli")
+                    typer.echo(f"Respaldo previo: {b.path}")
+                except backup.BackupError as exc:
+                    _fail(f"No se pudo sacar el respaldo previo: {exc}\n"
+                          "  Corrige el problema o, si ya tienes un respaldo, usa --sin-respaldo.")
+            else:
+                typer.secho("Aviso: esta base no es PostgreSQL; respáldala con las herramientas de "
+                            "su motor antes de continuar.", fg=typer.colors.YELLOW)
+        upgrade_head(settings.database_url)
         _ensure_hr()
     except OperationalError as exc:
         _db_error(exc)
@@ -96,22 +108,24 @@ def migrate() -> None:
 
 
 def _ensure_hr() -> None:
-    from presente.services.authority import HR_CODE, ensure_hr_account
+    """Garantiza las cuentas de sistema RH (Recursos Humanos) y SIS (Sistemas)."""
+    from presente.maintenance import ensure_system_accounts
 
-    email = get_settings().rh_email
+    settings = get_settings()
     try:
-        with session_scope() as s:
-            hr, created = ensure_hr_account(s, email)
-            hr_email, has_pw = hr.email, bool(hr.password_hash)
+        accounts = ensure_system_accounts(settings)
     except IntegrityError:
-        _fail(f"El correo {email} ya lo usa otra persona. Define PRESENTE_RH_EMAIL en .env con un "
-              "correo exclusivo para la cuenta de Recursos Humanos y vuelve a ejecutar 'presente migrar'.")
-    if created:
-        typer.secho(f"Cuenta de Recursos Humanos lista: código {HR_CODE}, correo {hr_email}.",
-                    fg=typer.colors.GREEN)
-    if not has_pw:
-        typer.secho(f"  Asígnale contraseña para entrar al portal: presente cambiar-contrasena {HR_CODE}",
-                    fg=typer.colors.YELLOW)
+        _fail("El correo de una cuenta de sistema ya lo usa otra persona. Define PRESENTE_RH_EMAIL "
+              "y PRESENTE_SIS_EMAIL en .env con correos exclusivos y vuelve a ejecutar "
+              "'presente migrar'.")
+    names = {"RH": "Recursos Humanos", "SIS": "Sistemas"}
+    for code, email, created, has_pw in accounts:
+        if created:
+            typer.secho(f"Cuenta de {names[code]} lista: código {code}, correo {email}.",
+                        fg=typer.colors.GREEN)
+        if not has_pw:
+            typer.secho(f"  Asígnale contraseña para entrar al portal: presente cambiar-contrasena {code}",
+                        fg=typer.colors.YELLOW)
 
 
 @app.command("crear-jornada")
@@ -270,18 +284,20 @@ def absence(codigo: str,
 
 @app.command("cambiar-contrasena")
 def change_password(codigo: str,
-                    mostrar: bool = typer.Option(False, help="Mostrar la contraseña al escribirla")
+                    mostrar: bool = typer.Option(False, help="Mostrar la contraseña al escribirla"),
+                    forzar_cambio: bool = typer.Option(False, help="Obligar a cambiarla al entrar"),
                     ) -> None:
-    """Asigna o cambia la contraseña del portal de una persona."""
-    from presente import audit
-    from presente.security import hash_password
+    """Asigna o cambia la contraseña del portal de cualquier cuenta (acceso de emergencia)."""
+    from presente.services.accounts import AccountError, set_password_by_admin
 
     with session_scope() as s:
         emp = _employee(s, codigo)
-        emp.password_hash = hash_password(_ask_password(mostrar))
-        audit.record(s, actor="cli", action="employee.password", entity="employee",
-                     entity_id=emp.id, payload={})
-    typer.echo(f"Contraseña actualizada para {emp.email}.")
+        try:
+            set_password_by_admin(s, emp, _ask_password(mostrar), "cli", force_change=forzar_cambio)
+        except AccountError as exc:
+            _fail(str(exc))
+        email = emp.email
+    typer.echo(f"Contraseña actualizada para {email}.")
 
 
 @app.command("listar-empleados")
@@ -292,6 +308,8 @@ def list_employees() -> None:
     today = date.today()
 
     def boss(e: Employee) -> str:
+        if e.role == Role.SYSTEMS:
+            return "(sistemas)"
         if e.role == Role.ADMIN:
             return "(admin)"
         if e.supervisor is None:
@@ -400,6 +418,72 @@ def verify_audit() -> None:
         _fail(f"ALERTA: la cadena se rompe en el registro {bad}.", code=2)
 
 
+@app.command("respaldar")
+def make_backup(motivo: str = typer.Option("manual", help="Motivo corto (va en el nombre)")) -> None:
+    """Saca un respaldo de la base de datos (PostgreSQL) a la carpeta de respaldos."""
+    from presente.services import backup
+
+    try:
+        b = backup.create_backup(get_settings(), motivo, "cli")
+    except backup.BackupError as exc:
+        _fail(str(exc))
+    except OperationalError as exc:
+        _db_error(exc)
+    typer.echo(f"Respaldo creado: {b.path} ({b.size / 1_048_576:.1f} MB)")
+
+
+@app.command("respaldos")
+def list_backups_cmd() -> None:
+    """Lista los respaldos disponibles."""
+    from presente.services import backup
+
+    settings = get_settings()
+    items = backup.list_backups(settings)
+    typer.echo(f"Carpeta: {backup.backup_dir(settings)}")
+    if not items:
+        typer.echo("No hay respaldos.")
+        return
+    for b in items:
+        huella = "con huella" if b.has_hash else "SIN huella"
+        typer.echo(f"  {b.name}  {b.size / 1_048_576:8.1f} MB  {huella}")
+
+
+@app.command("verificar-respaldo")
+def verify_backup_cmd(archivo: str) -> None:
+    """Comprueba la huella SHA-256 y que el respaldo se pueda leer."""
+    from presente.services import backup
+
+    try:
+        ok, detail = backup.verify_backup(get_settings(), archivo)
+    except backup.BackupError as exc:
+        _fail(str(exc))
+    typer.secho(("Correcto: " if ok else "Atención: ") + detail,
+                fg=typer.colors.GREEN if ok else typer.colors.YELLOW)
+    if not ok:
+        raise typer.Exit(1)
+
+
+@app.command("restaurar")
+def restore_cmd(archivo: str,
+                motivo: str = typer.Option(..., help="Por qué se restaura (queda en la bitácora)"),
+                si: bool = typer.Option(False, "--si", help="No pedir confirmación")) -> None:
+    """Restaura un respaldo. Antes saca un respaldo de seguridad del estado actual."""
+    from presente.services import backup
+
+    typer.secho("ATENCIÓN: la base de datos volverá al estado de ese respaldo. Lo registrado "
+                "después se perderá (queda en el respaldo de seguridad que se saca antes).",
+                fg=typer.colors.YELLOW)
+    if not si and typer.prompt("Escribe RESTAURAR para continuar") != "RESTAURAR":
+        _fail("Cancelado.")
+    try:
+        r = backup.restore_backup(get_settings(), archivo, "cli", motivo)
+    except backup.BackupError as exc:
+        _fail(str(exc))
+    typer.secho(f"Restaurado {r['restored']}. Respaldo de seguridad previo: {r['safety_backup']}",
+                fg=typer.colors.GREEN)
+    typer.echo("Si Presente estaba corriendo en otra ventana, reinícialo (Ctrl+C y presente servir).")
+
+
 def _port_free(host: str, port: int) -> bool:
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
         try:
@@ -450,12 +534,14 @@ def diagnose() -> None:
         line(rev is not None, f"Esquema en versión {rev}" if rev
              else "Tablas sin crear: ejecuta 'presente migrar'")
         if rev:
-            from presente.services.authority import HR_CODE, admins, orphans
+            from presente.services.authority import HR_CODE, SIS_CODE, admins, orphans
 
             with session_scope() as s:
                 n_emp = s.scalar(select(func.count(Employee.id)))
                 n_sch = s.scalar(select(func.count(WorkSchedule.id)))
                 hr = s.scalar(select(Employee).where(Employee.code == HR_CODE))
+                sis = s.scalar(select(Employee).where(Employee.code == SIS_CODE))
+                sis_pw = bool(sis and sis.password_hash)
                 n_admin = len(admins(s))
                 sin_jefe = [e.code for e in orphans(s, date.today())]
             typer.echo(f"          {n_emp} personas, {n_sch} jornadas registradas")
@@ -466,6 +552,9 @@ def diagnose() -> None:
                 line(bool(hr.password_hash), "RH tiene contraseña" if hr.password_hash else
                      f"RH sin contraseña: presente cambiar-contrasena {HR_CODE}")
             line(n_admin >= 1, f"{n_admin} cuenta(s) de administrador activa(s)")
+            line(sis is not None and sis_pw, "Cuenta de Sistemas (SIS) con contraseña" if sis_pw else
+                 "Cuenta de Sistemas sin contraseña o inexistente: 'presente migrar' y "
+                 f"'presente cambiar-contrasena {SIS_CODE}'")
             if sin_jefe:
                 typer.secho(f"  [AVISO] Sin jefe disponible (las aprueba RH): {', '.join(sin_jefe)}",
                             fg=typer.colors.YELLOW)

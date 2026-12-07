@@ -48,9 +48,11 @@
   <strong>Presente</strong>
   {% if user %}
   <nav>
-    {% if user.role != "admin" or user.schedule_id %}<a href="/portal">Mi jornada</a>{% endif %}
+    {% if user.role not in ("admin", "systems") or user.schedule_id %}<a href="/portal">Mi jornada</a>{% endif %}
     {% if user.role == "admin" %}<a href="/rh">Recursos Humanos</a><a href="/portal/equipo">Aprobaciones</a>
-    {% elif user.role == "supervisor" %}<a href="/portal/equipo">Mi equipo</a>{% endif %}
+    {% elif user.role == "supervisor" %}<a href="/portal/equipo">Mi equipo</a>
+    {% elif user.role == "systems" %}<a href="/sistemas">Sistemas</a>{% endif %}
+    <a href="/cuenta/contrasena">Mi contraseña</a>
     <form method="post" action="/logout" style="display:inline">
       <input type="hidden" name="token" value="{{ csrf }}"><button>Salir</button>
     </form>

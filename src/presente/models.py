@@ -37,6 +37,11 @@ class Role(enum.StrEnum):
     EMPLOYEE = "employee"
     SUPERVISOR = "supervisor"  # representante del patrón que aprueba
     ADMIN = "admin"  # Recursos Humanos / superadmin: sin jornada, aprueba en ausencia del jefe
+    SYSTEMS = "systems"  # Sistemas / TI: respaldos y contraseñas; no aprueba ni ve reportes de RH
+
+
+# Cuentas de sistema: no tienen jornada, no checan y no aparecen en reportes de asistencia.
+SYSTEM_ROLES = (Role.ADMIN, Role.SYSTEMS)
 
 
 class PunchKind(enum.StrEnum):
@@ -100,6 +105,8 @@ class Employee(Base):
     schedule_id: Mapped[int | None] = mapped_column(ForeignKey("work_schedules.id"))
     supervisor_id: Mapped[int | None] = mapped_column(ForeignKey("employees.id"))
     password_hash: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    # True cuando otra persona (RH o Sistemas) asignó la contraseña: debe cambiarla al entrar.
+    must_change_password: Mapped[bool] = mapped_column(Boolean, default=False)
     active: Mapped[bool] = mapped_column(Boolean, default=True)
     # Ausencia temporal (vacaciones, incapacidad, viaje): mientras dure, RH aprueba por esta persona.
     away_until: Mapped[date | None] = mapped_column(Date, nullable=True)

@@ -22,6 +22,7 @@ from sqlalchemy.orm import Session
 
 from presente import audit
 from presente.models import (
+    SYSTEM_ROLES,
     Amendment,
     Employee,
     EmployeeSchedule,
@@ -38,6 +39,8 @@ from presente.rules.policy import policy_for_year
 from presente.security import hash_password
 from presente.services.authority import (
     HR_CODE,
+    SIS_CODE,
+    SYSTEM_CODES,
     approvers_for,
     supervisor_available,
     would_create_cycle,
@@ -191,8 +194,8 @@ def last_signed_day(session: Session, emp_id: int) -> date | None:
 def assign_schedule(session: Session, emp: Employee, schedule: WorkSchedule | None,
                     valid_from: date, actor: str, today: date | None = None) -> EmployeeSchedule:
     today = today or date.today()
-    if emp.role == Role.ADMIN and emp.code == HR_CODE:
-        raise HRError("La cuenta de sistema de Recursos Humanos no lleva jornada.")
+    if emp.code in SYSTEM_CODES or emp.role in SYSTEM_ROLES:
+        raise HRError("Las cuentas de sistema (Recursos Humanos, Sistemas) no llevan jornada.")
     signed = last_signed_day(session, emp.id)
     if signed is not None and valid_from <= signed:
         raise HRError(f"El periodo hasta {signed:%d/%m/%Y} ya está firmado por ambas partes: la "
@@ -285,6 +288,8 @@ def update_employee(session: Session, emp: Employee, *, name: str, email: str, r
         raise HRError("Nombre y un correo válido son obligatorios.")
     if emp.code == HR_CODE and role != Role.ADMIN:
         raise HRError("La cuenta de Recursos Humanos siempre es administrador.")
+    if emp.code == SIS_CODE or emp.role == Role.SYSTEMS or role == Role.SYSTEMS:
+        raise HRError("La cuenta de Sistemas se administra desde el módulo de Sistemas.")
     _check_unique(session, emp.id, None, email, entra_id)
     if emp.role == Role.SUPERVISOR and role != Role.SUPERVISOR and team_size(session, emp.id):
         raise HRError("Esta persona tiene equipo a cargo: reasígnalo antes de cambiarle el rol.")
@@ -307,8 +312,8 @@ def team_size(session: Session, sup_id: int) -> int:
 
 
 def set_active(session: Session, emp: Employee, active: bool, actor: str) -> Employee:
-    if emp.code == HR_CODE and not active:
-        raise HRError("La cuenta de Recursos Humanos no se puede dar de baja.")
+    if emp.code in SYSTEM_CODES and not active:
+        raise HRError("Las cuentas de sistema (Recursos Humanos, Sistemas) no se pueden dar de baja.")
     if not active and team_size(session, emp.id):
         raise HRError("Esta persona tiene equipo a cargo: reasígnalo antes de darla de baja.")
     emp.active = active
@@ -317,12 +322,17 @@ def set_active(session: Session, emp: Employee, active: bool, actor: str) -> Emp
     return emp
 
 
-def set_password(session: Session, emp: Employee, password: str, actor: str) -> None:
-    if len(password) < MIN_PASSWORD:
-        raise HRError(f"La contraseña debe tener al menos {MIN_PASSWORD} caracteres.")
-    emp.password_hash = hash_password(password)
-    audit.record(session, actor=actor, action="employee.password", entity="employee",
-                 entity_id=emp.id, payload={})
+def set_password(session: Session, emp: Employee, password: str, actor: str,
+                 force_change: bool = True) -> None:
+    """Otra persona asigna la contraseña: por defecto se obliga a cambiarla al entrar."""
+    from presente.services.accounts import AccountError, set_password_by_admin
+
+    if emp.code == SIS_CODE or emp.role == Role.SYSTEMS:
+        raise HRError("La contraseña de Sistemas se cambia desde el módulo de Sistemas.")
+    try:
+        set_password_by_admin(session, emp, password, actor, force_change=force_change)
+    except AccountError as exc:
+        raise HRError(str(exc)) from None
 
 
 def set_away(session: Session, emp: Employee, until: date | None, actor: str) -> None:
@@ -363,7 +373,7 @@ def overtime_report(session: Session, start: date, end: date, tz: ZoneInfo,
         raise HRError("La fecha final no puede ser anterior a la inicial.")
     if (end - start).days > 186:
         raise HRError("El rango máximo es de 6 meses.")
-    q = select(Employee).where(Employee.role != Role.ADMIN).order_by(Employee.full_name)
+    q = select(Employee).where(Employee.role.not_in(SYSTEM_ROLES)).order_by(Employee.full_name)
     if supervisor_id:
         q = q.where(Employee.supervisor_id == supervisor_id)
     rows = []
@@ -495,7 +505,7 @@ def generate_statements(session: Session, ptype: PeriodType, ref: date, tz: Zone
 
     n = 0
     for emp in session.scalars(select(Employee).where(Employee.active.is_(True),
-                                                      Employee.role != Role.ADMIN)):
+                                                      Employee.role.not_in(SYSTEM_ROLES))):
         if schedule_on(session, emp, ref) is None:
             continue
         statements.generate(session, emp, ptype, ref, tz, actor=actor)

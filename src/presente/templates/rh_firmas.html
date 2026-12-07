@@ -11,7 +11,7 @@
     · <a href="/rh/firmas?filtro={{ filtro }}&formato=csv">Descargar CSV (Excel)</a>
   </p>
   <table>
-    <tr><th>Código</th><th>Persona</th><th>Periodo</th><th>Versión</th><th>Falta firma de</th><th>Quién debe firmar</th><th class="num">Días</th></tr>
+    <tr><th>Código</th><th>Persona</th><th>Periodo</th><th>Versión</th><th>Falta firma de</th><th>Quién debe firmar</th><th class="num">Días desde el cierre</th></tr>
     {% for p in items %}
     <tr><td>{{ p.employee.code }}</td><td>{{ p.employee.full_name }}</td>
       <td>{{ 'Semana' if p.statement.period_type == 'week' else 'Quincena' }} {{ p.statement.period_start.strftime('%d/%m') }}–{{ p.statement.period_end.strftime('%d/%m/%Y') }}</td>

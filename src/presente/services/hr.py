@@ -492,18 +492,22 @@ def pending_signatures(session: Session, today: date | None = None) -> list[Pend
         emp = session.get(Employee, st.employee_id)
         if emp is None:
             continue
-        since = st.created_at.date() if st.created_at else today
+        since = st.period_end + timedelta(days=1)  # días desde que cerró el periodo
         if st.status == StatementStatus.PENDING_EMPLOYEE:
             kind, who = "employee", emp.full_name
         elif st.status == StatementStatus.PENDING_EMPLOYER:
             kind = "employer"
             sup = supervisor_available(emp, today)
-            who = sup.full_name if sup else "Recursos Humanos (" + ", ".join(
-                a.full_name for a in approvers_for(session, emp, today)) + ")"
+            if sup:
+                who = sup.full_name
+            else:
+                names = [a.full_name for a in approvers_for(session, emp, today)]
+                who = ("Recursos Humanos" if names in ([], ["Recursos Humanos"])
+                       else "Recursos Humanos (" + ", ".join(names) + ")")
         else:
             kind, who = "disputed", "Revisar inconformidad con la persona y su jefe"
         out.append(PendingSignature(statement=st, employee=emp, waiting_for=kind, who=who,
-                                    days_pending=(today - since).days))
+                                    days_pending=max((today - since).days, 0)))
     return out
 
 

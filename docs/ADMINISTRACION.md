@@ -231,3 +231,21 @@ Todos se ejecutan en `C:\PRESENTE` con el entorno activado (`(.venv)`). `present
 | `docs\ADMINISTRACION.md` | Esta guía técnica (uso interno de Sistemas). |
 | `docs\integraciones\teams.md` | Pasos para conectar Teams Turnos y los avisos. |
 | `CHANGELOG.md` | Qué cambió en cada versión. |
+
+# 8. Datos de prueba
+
+Para probar Presente con datos ficticios (12 personas, 2 meses de checadas, un supervisor de
+vacaciones y pendientes para Recursos Humanos), en una base **que no sea la de producción**:
+
+```powershell
+cd C:\PRESENTE
+.\.venv\Scripts\activate
+python scripts\datos_prueba.py
+```
+
+- Pide escribir SI, saca antes un respaldo (`antes_datos_prueba`) y se niega a correr dos veces.
+- Al final muestra las cuentas (contraseña común `PruebaPresente-2026`) y los pendientes de RH.
+- Para quitar los datos de prueba, restaura el respaldo `antes_datos_prueba` desde el portal de
+  Sistemas o con `presente restaurar`.
+- Qué revisar con cada perfil: `docs/GUIA_PRUEBAS.md` (también en Word).
+

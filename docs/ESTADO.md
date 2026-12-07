@@ -1,6 +1,6 @@
 # Estado del proyecto — bitácora de traspaso
 
-**Versión:** 0.4.0 · **Rama de trabajo:** `feat/python-v0.1` · **Última sesión:** 2026-12-07
+**Versión:** 0.4.1 · **Rama de trabajo:** `feat/python-v0.1` · **Última sesión:** 2026-12-07
 
 ## Dónde estamos
 
@@ -57,6 +57,11 @@ Carga masiva de personas desde Excel/CSV con revisión previa y aplicación todo
 correo de cuentas de sistema. 86 pruebas; validado en PostgreSQL 16.
 
 Siguiente sugerido: sincronización con Entra ID (correo e ID por employeeId) y luego SSO.
+
+## Sesión 2026-12-07 (4) — datos de prueba
+
+Generador de escenario de prueba y guía de pruebas por perfil. Probado en PostgreSQL 16 limpio
+(2,133 checadas, 156 resúmenes; RH con 2 a 4 pendientes por persona del equipo B).
 
 ## Pendientes (en orden)
 

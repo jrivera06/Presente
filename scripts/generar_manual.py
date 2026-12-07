@@ -1,6 +1,7 @@
-"""Genera docs/Manual_Presente.docx a partir de docs/MANUAL.md (requiere pandoc y python-docx).
+"""Genera documentos Word con el estilo de Presente a partir de Markdown (pandoc + python-docx).
 
-Uso:  python scripts/generar_manual.py
+Uso:  python scripts/generar_manual.py                       (manual de usuario)
+      python scripts/generar_manual.py docs/GUIA_PRUEBAS.md docs/Guia_Pruebas_Presente.docx
 """
 
 from __future__ import annotations
@@ -44,6 +45,9 @@ def borders(table) -> None:
 
 
 def main() -> None:
+    global SRC, OUT
+    if len(sys.argv) == 3:
+        SRC, OUT = Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve()
     pandoc = shutil.which("pandoc")
     if pandoc is None:
         sys.exit("Instala pandoc (winget install JohnMacFarlane.Pandoc) y vuelve a intentar.")

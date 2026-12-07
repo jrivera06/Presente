@@ -2,6 +2,18 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y versionado semántico.
 
+## [0.4.1] - 2026-12-07
+
+### Agregado
+- Generador de datos de prueba (`scripts/datos_prueba.py`, `presente.demo_data`): 12 personas en
+  2 equipos, 9 semanas de checadas, enmiendas, tiempo extra, resúmenes firmados y pendientes, y un
+  supervisor de vacaciones para probar la validación por Recursos Humanos. Respaldo previo.
+- Guía de pruebas (`docs/GUIA_PRUEBAS.md` y Word).
+
+### Cambiado
+- "Firmas pendientes" cuenta los días desde el cierre del periodo (antes, desde que se generó).
+- "Quién debe firmar" ya no repite "Recursos Humanos (Recursos Humanos)".
+
 ## [0.4.0] - 2026-12-07
 
 ### Agregado

@@ -12,8 +12,10 @@ evidencia de integridad.
 > La idea no es vigilar: es que ambas partes tengan certeza de las horas trabajadas, que el
 > tiempo extra sea justo y voluntario, y que la jornada se respete.
 
-> **Manual de uso:** [docs/MANUAL.md](docs/MANUAL.md) (también en Word:
-> [docs/Manual_Presente.docx](docs/Manual_Presente.docx)).
+> **Manual de usuario** (portal, para personas, jefes, RH y Sistemas): [docs/MANUAL.md](docs/MANUAL.md)
+> (también en Word: [docs/Manual_Presente.docx](docs/Manual_Presente.docx)).
+> **Guía de administración técnica** (instalación, comandos, respaldos; solo Sistemas):
+> [docs/ADMINISTRACION.md](docs/ADMINISTRACION.md).
 
 ## Funciones
 

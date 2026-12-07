@@ -15,6 +15,8 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 - "Mi contraseña" para todas las personas; cambio obligatorio cuando RH o Sistemas asignan la
   contraseña (migración 0004). Contraseñas temporales que se muestran una sola vez.
 - ADR 0009. Prueba de integración real con PostgreSQL (`PRESENTE_TEST_PG_URL`).
+- Documentación separada: **manual de usuario** (`docs/MANUAL.md`, solo portal, sin comandos) y
+  **guía de administración técnica** (`docs/ADMINISTRACION.md`, instalación, comandos y respaldos).
 
 ### Cambiado
 - Las cuentas de sistema (RH y SIS) no aparecen en reportes, firmas ni listados de asistencia.

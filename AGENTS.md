@@ -130,8 +130,10 @@ docs/                PROYECTO, ARQUITECTURA, ESTADO, decisiones/, integraciones/
 ## 8. Al cerrar una sesión
 
 1. `ruff check` y `pytest` en verde.
-1. Si cambió algo que ve el usuario (comandos, pantallas, instalación), actualiza
-   `docs/MANUAL.md` y regenera el Word con `python scripts/generar_manual.py`.
+1. Si cambió algo que ve el usuario en el portal, actualiza `docs/MANUAL.md` (manual de
+   usuario: **sin comandos ni temas de servidor**) y regenera el Word con
+   `python scripts/generar_manual.py`. Comandos, instalación, actualización y respaldos
+   desde consola van en `docs/ADMINISTRACION.md` (guía técnica, uso interno de Sistemas).
 2. Actualiza `docs/ESTADO.md`: qué se hizo, archivos tocados, pendientes, siguiente paso.
 3. Si hubo una decisión de diseño, crea `docs/decisiones/NNNN-titulo.md` desde la plantilla.
 4. Si cambió la arquitectura, actualiza `docs/ARQUITECTURA.md`.

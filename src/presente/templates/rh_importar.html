@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block content %}
+{% set tab = 'empleados' %}{% include "_rh_nav.html" %}
+<section>
+  <h2>Carga masiva de personas</h2>
+  <ol>
+    <li><a href="/rh/empleados/plantilla.xlsx">Descarga la plantilla de Excel</a> y llena una fila por persona (la hoja "Instrucciones" explica cada columna).</li>
+    <li>Sube el archivo. Presente te mostrará qué hará con cada fila <b>sin guardar nada</b>.</li>
+    <li>Si no hay errores, confirma: se guarda todo junto.</li>
+  </ol>
+  <small>Si el número de empleado ya existe, se actualizan sus datos; si no, se da de alta. Quien no venga en el archivo no se modifica ni se da de baja. No incluyas contraseñas.</small>
+  <form method="post" action="/rh/empleados/importar" enctype="multipart/form-data" style="margin-top:12px">
+    <input type="hidden" name="token" value="{{ csrf }}">
+    <input type="file" name="archivo" accept=".xlsx,.csv" required>
+    <button class="primary">Revisar archivo</button>
+  </form>
+</section>
+
+{% if analysis %}
+<section>
+  <h3>Revisión de {{ filename }}</h3>
+  {% for e in analysis.file_errors %}<p class="msg" style="border-color:#b3261e">{{ e }}</p>{% endfor %}
+  {% if analysis.rows %}
+  <div class="cards" style="margin-bottom:12px">
+    <div class="card"><b>{{ analysis.count('nuevo') }}</b>altas</div>
+    <div class="card"><b>{{ analysis.count('actualizar') }}</b>actualizaciones</div>
+    <div class="card"><b>{{ analysis.count('sin_cambios') }}</b>sin cambios</div>
+    <div class="card"><b style="color:{{ '#b3261e' if analysis.count('error') else '#2e7d32' }}">{{ analysis.count('error') }}</b>con errores</div>
+  </div>
+  {% if analysis.ok %}
+  <form method="post" action="/rh/empleados/importar/confirmar">
+    <input type="hidden" name="token" value="{{ csrf }}">
+    <input type="hidden" name="archivo" value="{{ stored }}">
+    <button class="primary">Confirmar e importar</button> <a href="/rh/empleados/importar">Cancelar</a>
+  </form>
+  {% else %}
+  <p class="msg" style="border-color:#b3261e">Corrige las filas marcadas en tu Excel y vuelve a subirlo. No se guardó nada.</p>
+  {% endif %}
+  <table>
+    <tr><th>Fila</th><th>Número</th><th>Nombre</th><th>Correo</th><th>Rol</th><th>Jefe</th><th>Resultado</th></tr>
+    {% for r in analysis.rows %}
+    <tr {% if r.errors %}style="background:#fdecea"{% endif %}>
+      <td>{{ r.line }}</td><td>{{ r.code }}</td><td>{{ r.name }}</td><td><small>{{ r.email }}</small></td>
+      <td>{{ r.role_text or 'empleado' }}</td><td><small>{{ r.boss_email or '—' }}</small></td>
+      <td>{% if r.errors %}<span class="tag off">Error</span> {{ r.errors|join(' ') }}
+          {% elif r.action == 'nuevo' %}<span class="tag ok">Alta</span> <small>{{ r.changes[1:]|join('; ') }}</small>
+          {% elif r.action == 'actualizar' %}<span class="tag warn">Actualizar</span> <small>{{ r.changes|join('; ') }}</small>
+          {% else %}<span class="tag">Sin cambios</span>{% endif %}</td></tr>
+    {% endfor %}
+  </table>
+  {% endif %}
+</section>
+{% endif %}
+{% endblock %}

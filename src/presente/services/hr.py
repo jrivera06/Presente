@@ -186,6 +186,14 @@ def schedule_on(session: Session, emp: Employee, day: date) -> WorkSchedule | No
     return schedule_resolver(session, emp)(day)
 
 
+def next_schedule(session: Session, emp: Employee, today: date) -> tuple[WorkSchedule, date] | None:
+    """Próxima jornada programada (vigencia futura), si la hay."""
+    for h in schedule_history(session, emp.id):
+        if h.valid_from > today and h.schedule is not None:
+            return h.schedule, h.valid_from
+    return None
+
+
 def last_signed_day(session: Session, emp_id: int) -> date | None:
     return session.scalar(select(func.max(Statement.period_end)).where(
         Statement.employee_id == emp_id, Statement.status == StatementStatus.SIGNED))

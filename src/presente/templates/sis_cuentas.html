@@ -25,7 +25,15 @@
             <input type="password" name="password" minlength="12" required placeholder="Mínimo 12" autocomplete="new-password">
             <label class="inline"><input type="checkbox" name="forzar" value="1" checked> Debe cambiarla al entrar</label>
             <button class="primary">Guardar</button></form></details>
-        {% else %}<a href="/cuenta/contrasena">Mi contraseña</a>{% endif %}</td></tr>
+        {% else %}<a href="/cuenta/contrasena">Mi contraseña</a>{% endif %}
+        {% if e.role in ('admin', 'systems') %}
+        <details style="display:inline-block;vertical-align:top"><summary style="cursor:pointer">Cambiar correo…</summary>
+          <form method="post" action="/sistemas/cuentas/{{ e.id }}/correo" style="margin-top:6px">
+            <input type="hidden" name="token" value="{{ csrf }}">
+            <input type="email" name="email" value="{{ e.email }}" required size="28">
+            <button class="primary">Guardar</button>
+            <br><small>Usa un buzón exclusivo de la cuenta (por ejemplo, un buzón compartido).</small></form></details>
+        {% endif %}</td></tr>
     {% else %}<tr><td colspan="6">Sin resultados.</td></tr>{% endfor %}
   </table>
 </section>

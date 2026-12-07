@@ -1,6 +1,6 @@
 ---
 title: "Presente — Guía de administración técnica"
-subtitle: "Instalación, actualización, comandos y respaldos · versión 0.3.0"
+subtitle: "Instalación, actualización, comandos y respaldos · versión 0.4.0"
 date: "Diciembre 2026"
 lang: es-MX
 ---
@@ -55,7 +55,21 @@ Se hace una sola vez por equipo.
    ```
 
    `RH` es la cuenta de Recursos Humanos y `SIS` la de Sistemas. Sus correos se definen en `.env`
-   (`PRESENTE_RH_EMAIL` y `PRESENTE_SIS_EMAIL`); usa buzones exclusivos, que no tenga ninguna persona.
+   (`PRESENTE_RH_EMAIL` y `PRESENTE_SIS_EMAIL`) antes del primer `presente migrar`; usa buzones
+   exclusivos, que no tenga ninguna persona. Después se pueden cambiar desde el portal de Sistemas
+   (*Cuentas y contraseñas → Cambiar correo*).
+
+5. **Correos de las personas:** usa el correo corporativo de Microsoft 365 de cada persona (su UPN).
+   Para preparar la carga masiva puedes exportarlos de Entra ID, por ejemplo:
+
+   ```powershell
+   Connect-MgGraph -Scopes User.Read.All
+   Get-MgUser -All -Property employeeId,displayName,userPrincipalName,id |
+     Select-Object employeeId,displayName,userPrincipalName,id |
+     Export-Csv usuarios_entra.csv -NoTypeInformation -Encoding UTF8
+   ```
+
+   Copia esas columnas a la plantilla (`numero_empleado`, `nombre`, `correo`, `id_entra`).
 
 # 2. Uso diario
 
@@ -179,6 +193,7 @@ Todos se ejecutan en `C:\PRESENTE` con el entorno activado (`(.venv)`). `present
 | `verificar-respaldo` | Comprueba la huella SHA-256 y que el archivo se pueda leer. | `presente verificar-respaldo presente_20270104_023000_automatico.dump` |
 | `restaurar` | Restaura un respaldo; antes saca uno de seguridad. Pide escribir RESTAURAR. | `presente restaurar presente_20270104_023000_automatico.dump --motivo "error en carga"` |
 | `listar-empleados` | Lista personas con rol, jornada, jefe y acceso. | `presente listar-empleados` |
+| `importar-empleados` | Carga masiva de personas desde Excel o CSV (misma plantilla que el portal). Sin `--aplicar` solo revisa. | `presente importar-empleados personal.xlsx --aplicar` |
 | `importar` | Carga un archivo de reloj (`--formato csv` o `zkteco`). | `presente importar checadas.csv` |
 | `sincronizar-turnos` | Descarga ahora las checadas de Teams Turnos. | `presente sincronizar-turnos` |
 | `generar-resumenes` | Genera los resúmenes (`--periodo week` o `fortnight`) del periodo que incluye `--fecha`. | `presente generar-resumenes --periodo fortnight --fecha 2027-01-10` |

@@ -1,6 +1,6 @@
 # Estado del proyecto — bitácora de traspaso
 
-**Versión:** 0.3.0 · **Rama de trabajo:** `feat/python-v0.1` · **Última sesión:** 2026-12-07
+**Versión:** 0.4.0 · **Rama de trabajo:** `feat/python-v0.1` · **Última sesión:** 2026-12-07
 
 ## Dónde estamos
 
@@ -50,6 +50,13 @@ cambio obligatorio (ADR 0009, migración 0004). 64 pruebas + integración real e
 Pendiente sugerido: copiar automáticamente la carpeta de respaldos a un recurso compartido,
 bloqueo de cuenta tras intentos fallidos de inicio de sesión, y aviso por Teams si falla el
 respaldo automático.
+
+## Sesión 2026-12-07 (3) — carga masiva
+
+Carga masiva de personas desde Excel/CSV con revisión previa y aplicación todo-o-nada; cambio de
+correo de cuentas de sistema. 86 pruebas; validado en PostgreSQL 16.
+
+Siguiente sugerido: sincronización con Entra ID (correo e ID por employeeId) y luego SSO.
 
 ## Pendientes (en orden)
 

@@ -157,6 +157,19 @@ def register_sis_routes(app: FastAPI, *, get_db, current_user, render, check_csr
             raise HTTPException(403, "Tu propia contraseña se cambia en 'Mi contraseña'.")
         return target
 
+    @app.post("/sistemas/cuentas/{eid}/correo")
+    def sis_change_email(request: Request, eid: int, token: str = Form(...), email: str = Form(...),
+                         user: Employee = Depends(systems), db: Session = Depends(get_db)):
+        check_csrf(request, token)
+        target = db.get(Employee, eid)
+        if target is None:
+            raise HTTPException(404)
+        try:
+            accounts.change_system_email(db, user, target, email)
+        except accounts.AccountError as exc:
+            return back("/sistemas/cuentas", str(exc))
+        return back("/sistemas/cuentas", f"Correo de {target.full_name} actualizado: {target.email}")
+
     @app.post("/sistemas/cuentas/{eid}/temporal", response_class=HTMLResponse)
     def sis_temporary(request: Request, eid: int, token: str = Form(...),
                       user: Employee = Depends(systems), db: Session = Depends(get_db)):

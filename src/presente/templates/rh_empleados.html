@@ -4,7 +4,8 @@
 <section>
   <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
     <h2 style="margin:0">Empleados</h2>
-    <a href="/rh/empleados/nuevo"><button class="primary">+ Alta de empleado</button></a>
+    <span><a href="/rh/empleados/importar"><button>Carga masiva (Excel)</button></a>
+    <a href="/rh/empleados/nuevo"><button class="primary">+ Alta de empleado</button></a></span>
   </div>
   <form method="get" style="margin:12px 0">
     <input name="q" value="{{ q }}" placeholder="Buscar por nombre, código o correo" size="35">
@@ -13,12 +14,13 @@
   </form>
   <table>
     <tr><th>Código</th><th>Nombre</th><th>Rol</th><th>Jornada vigente</th><th>Jefe</th><th>Portal</th><th>Estado</th></tr>
-    {% for e, s in rows %}
+    {% for e, s, nxt in rows %}
     <tr>
       <td><a href="/rh/empleados/{{ e.id }}">{{ e.code }}</a></td>
       <td><a href="/rh/empleados/{{ e.id }}">{{ e.full_name }}</a><br><small>{{ e.email }}</small></td>
       <td>{{ {'employee':'Empleado','supervisor':'Supervisor','admin':'Recursos Humanos / admin'}[e.role] }}</td>
-      <td>{% if e.role == 'admin' and not s %}—{% elif s %}{{ s.name }} <small>{{ s.start_time.strftime('%H:%M') }}-{{ s.end_time.strftime('%H:%M') }}</small>{% else %}<span class="tag warn">Sin jornada</span>{% endif %}</td>
+      <td>{% if e.role == 'admin' and not s %}—{% elif s %}{{ s.name }} <small>{{ s.start_time.strftime('%H:%M') }}-{{ s.end_time.strftime('%H:%M') }}</small>{% elif nxt %}<span class="tag">{{ nxt[0].name }} desde {{ nxt[1].strftime('%d/%m/%Y') }}</span>{% else %}<span class="tag warn">Sin jornada</span>{% endif %}
+        {% if s and nxt %}<br><small>cambia a {{ nxt[0].name }} el {{ nxt[1].strftime('%d/%m/%Y') }}</small>{% endif %}</td>
       <td>{% if e.role == 'admin' %}—{% elif e.supervisor %}{{ e.supervisor.full_name }}{% if e.supervisor.away_until and e.supervisor.away_until >= today_ %} <span class="tag warn">ausente</span>{% endif %}{% else %}<span class="tag warn">Sin jefe → RH</span>{% endif %}</td>
       <td>{% if e.password_hash %}<span class="tag ok">con acceso</span>{% else %}<span class="tag">sin contraseña</span>{% endif %}</td>
       <td>{% if e.active %}<span class="tag ok">Activo</span>{% else %}<span class="tag off">Baja</span>{% endif %}

@@ -2,6 +2,7 @@
 
 - /rh                      tablero: pendientes de firma, solicitudes, personas sin jefe
 - /rh/empleados            alta, edición, baja, contraseña, ausencia y jornada con vigencia
+- /rh/empleados/importar   carga masiva desde Excel o CSV (revisar y confirmar)
 - /rh/jornadas             alta, edición (si no está en uso) y duplicado de jornadas
 - /rh/reportes/extra       horas extra por persona y periodo (pantalla o CSV)
 - /rh/kardex               kardex de asistencia por persona (pantalla imprimible o CSV)
@@ -10,16 +11,20 @@
 
 from __future__ import annotations
 
+import secrets
+import tempfile
+import time as _time
 from datetime import date, datetime, time, timedelta
+from pathlib import Path
 from urllib.parse import quote
 
-from fastapi import Depends, FastAPI, Form, HTTPException, Request
+from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from presente.models import SYSTEM_ROLES, Employee, PeriodType, Role, WorkSchedule
-from presente.services import hr
+from presente.services import hr, hr_import
 from presente.services.authority import SYSTEM_CODES, orphans
 from presente.services.timesheet import fortnight_bounds
 
@@ -34,6 +39,30 @@ def _parse_date(value: str | None, default: date) -> date:
 def _parse_time(value: str) -> time | None:
     value = (value or "").strip()
     return time.fromisoformat(value) if value else None
+
+
+IMPORT_DIR = Path(tempfile.gettempdir()) / "presente_importaciones"
+IMPORT_TTL_S = 6 * 3600
+
+
+def _import_store(content: bytes, filename: str) -> str:
+    """Guarda el archivo subido mientras se revisa; se borra al confirmar o a las 6 h."""
+    IMPORT_DIR.mkdir(parents=True, exist_ok=True)
+    now = _time.time()
+    for old in IMPORT_DIR.glob("*"):
+        if now - old.stat().st_mtime > IMPORT_TTL_S:
+            old.unlink(missing_ok=True)
+    ext = ".xlsx" if filename.lower().endswith(".xlsx") else ".csv"
+    token = secrets.token_urlsafe(16)
+    (IMPORT_DIR / f"{token}{ext}").write_bytes(content)
+    return token + ext
+
+
+def _import_load(stored: str) -> bytes | None:
+    p = IMPORT_DIR / stored
+    if "/" in stored or "\\" in stored or not p.is_file():
+        return None
+    return p.read_bytes()
 
 
 def _csv(content: bytes, filename: str) -> Response:
@@ -88,9 +117,59 @@ def register_rh_routes(app: FastAPI, *, get_db, current_user, render, check_csrf
                                   Employee.email.ilike(like)))
         emps = list(db.scalars(stmt))
         d = today()
-        rows = [(e, hr.schedule_on(db, e, d)) for e in emps]
+        rows = [(e, hr.schedule_on(db, e, d), hr.next_schedule(db, e, d)) for e in emps]
         return render(request, "rh_empleados.html", user=user, rows=rows, q=q, bajas=bajas,
                       today_=d, msg=request.query_params.get("msg"))
+
+    @app.get("/rh/empleados/importar", response_class=HTMLResponse)
+    def rh_import_form(request: Request, user: Employee = Depends(admin)):
+        return render(request, "rh_importar.html", user=user, analysis=None,
+                      msg=request.query_params.get("msg"))
+
+    @app.get("/rh/empleados/plantilla.xlsx")
+    def rh_import_template(user: Employee = Depends(admin), db: Session = Depends(get_db)):
+        return Response(hr_import.template_xlsx(db),
+                        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                        headers={"Content-Disposition": 'attachment; filename="plantilla_empleados.xlsx"'})
+
+    @app.post("/rh/empleados/importar", response_class=HTMLResponse)
+    async def rh_import_preview(request: Request, token: str = Form(...),
+                                archivo: UploadFile = File(...), user: Employee = Depends(admin),
+                                db: Session = Depends(get_db)):
+        check_csrf(request, token)
+        content = await archivo.read(hr_import.MAX_BYTES + 1)
+        analysis = hr_import.analyze(db, archivo.filename or "", content, today())
+        stored = None
+        if analysis.ok:
+            stored = _import_store(content, archivo.filename or "")
+            request.session["import_file"] = stored
+            request.session["import_name"] = archivo.filename or ""
+        return render(request, "rh_importar.html", user=user, analysis=analysis,
+                      filename=archivo.filename, stored=stored, msg=None)
+
+    @app.post("/rh/empleados/importar/confirmar")
+    def rh_import_apply(request: Request, token: str = Form(...), archivo: str = Form(...),
+                        user: Employee = Depends(admin), db: Session = Depends(get_db)):
+        check_csrf(request, token)
+        if archivo != request.session.get("import_file"):
+            return back("/rh/empleados/importar", "La revisión expiró; sube el archivo de nuevo.")
+        content = _import_load(archivo)
+        if content is None:
+            return back("/rh/empleados/importar", "La revisión expiró; sube el archivo de nuevo.")
+        name = request.session.get("import_name", archivo)
+        analysis = hr_import.analyze(db, name, content, today())  # por si algo cambió
+        if not analysis.ok:
+            return back("/rh/empleados/importar", "Los datos cambiaron desde la revisión: sube el "
+                        "archivo de nuevo para revisarlo.")
+        try:
+            r = hr_import.apply(db, analysis, user.email, today())
+        except hr.HRError as exc:
+            db.rollback()
+            return back("/rh/empleados/importar", f"No se importó nada: {exc}")
+        (IMPORT_DIR / archivo).unlink(missing_ok=True)
+        request.session.pop("import_file", None)
+        return back("/rh/empleados", f"Carga masiva: {r['nuevos']} altas, {r['actualizados']} "
+                    f"actualizaciones, {r['sin_cambios']} sin cambios.")
 
     @app.get("/rh/empleados/nuevo", response_class=HTMLResponse)
     def rh_employee_new(request: Request, user: Employee = Depends(admin),

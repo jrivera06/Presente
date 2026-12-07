@@ -1,6 +1,6 @@
 ---
 title: "Manual de usuario de Presente"
-subtitle: "Registro electrónico de jornada laboral · versión 0.3.0"
+subtitle: "Registro electrónico de jornada laboral · versión 0.4.0"
 date: "Diciembre 2026"
 lang: es-MX
 ---
@@ -129,7 +129,7 @@ Entra con la cuenta de Recursos Humanos. Verás el menú **Recursos Humanos** y 
 | Sección | Qué hace |
 |---|---|
 | Inicio | Personas activas, resúmenes que esperan firma de la persona o del jefe, inconformidades, solicitudes por aprobar y personas que atiende Recursos Humanos. |
-| Empleados | Alta, edición, jefe directo, ID de Teams, contraseña inicial, ausencia del jefe, baja y reactivación. A nadie se le borra: la información se conserva al menos 5 años. |
+| Empleados | Alta, edición, jefe directo, ID de Teams, contraseña inicial, ausencia del jefe, baja y reactivación. **Carga masiva** desde Excel. A nadie se le borra: la información se conserva al menos 5 años. |
 | Jornadas | Alta y edición de jornadas. Avisa si una jornada pasa del máximo legal semanal. |
 | Horas extra | Reporte por periodo y, si quieres, por equipo: ordinarias, dobles, triples, lo que rebasa el límite legal y el tiempo sin autorizar. |
 | Kardex | Asistencia día por día de una persona: horario, checadas (`*` = enmienda), horas, extra, observaciones, enmiendas y estado de firmas. |
@@ -141,13 +141,41 @@ Los reportes tienen **Descargar CSV (Excel)** e **Imprimir / PDF** (en la ventan
 ## 7.2 Configuración inicial
 
 1. **Jornadas** → *Nueva jornada*: nombre, días, entrada, salida y comida. Si la persona no puede salir a comer, elige que la comida cuenta como trabajada (art. 64 de la LFT).
-2. **Empleados** → *Alta de empleado*: primero los supervisores (rol *Supervisor*), después las personas, con su jefe directo, su jornada y la fecha "vigente desde".
+2. **Empleados** → *Carga masiva (Excel)* para dar de alta a todos de una vez (ver 7.3), o *Alta de empleado* para una persona: primero los supervisores (rol *Supervisor*), después las personas, con su jefe directo, su jornada y la fecha "vigente desde".
+   - El **correo** debe ser el correo corporativo de Microsoft 365 de la persona (con el que entra a Teams): es con el que entra al portal y a donde le llegan los recordatorios.
    - El **número de empleado** debe ser el mismo que usa el reloj checador.
    - El **ID de Teams (Entra)** es necesario para recibir sus checadas de Teams Turnos; Sistemas te lo puede proporcionar.
 3. Asigna una **contraseña inicial** a cada persona desde su ficha. La persona deberá cambiarla en su primer ingreso.
 4. Revisa en **Inicio** que nadie quede "sin jefe" por error.
 
-## 7.3 Cambiar el horario de una persona
+## 7.3 Carga masiva desde Excel
+
+1. **Empleados** → **Carga masiva (Excel)** → *Descarga la plantilla de Excel*.
+2. Llena la hoja **Empleados**, una persona por fila. La hoja **Instrucciones** explica cada columna:
+
+   | Columna | Qué escribir |
+   |---|---|
+   | numero_empleado | Número de empleado (el mismo del reloj checador). Obligatorio. |
+   | nombre | Nombre completo. Obligatorio. |
+   | correo | Correo corporativo de Microsoft 365. Obligatorio. |
+   | rol | empleado o supervisor (vacío = empleado). |
+   | correo_jefe | Correo del jefe directo; debe existir en Presente o venir en el mismo archivo como supervisor. Vacío = sin jefe. |
+   | jornada | Nombre exacto de una jornada de Presente (la plantilla trae la lista). Vacío = no cambia. |
+   | vigente_desde | Fecha desde la que rige la jornada. Vacío = hoy. |
+   | id_entra | ID de Teams (Entra), para recibir sus checadas de Teams Turnos. Opcional. |
+
+3. Borra las filas de ejemplo, guarda y presiona **Revisar archivo**.
+4. Presente muestra qué hará con cada fila (**Alta**, **Actualizar**, **Sin cambios** o **Error**) **sin guardar nada**.
+5. Si hay errores, corrígelos en tu Excel y vuelve a subirlo. Si no hay, presiona **Confirmar e importar**: se guarda todo junto.
+
+Notas:
+
+- Si el número de empleado ya existe, se actualizan sus datos (por ejemplo, para agregar el ID de Teams a todos de una vez).
+- Las personas que no vienen en el archivo no se modifican ni se dan de baja.
+- El archivo no lleva contraseñas: asígnalas después desde la ficha de cada persona, o pide a Sistemas contraseñas temporales.
+- También acepta archivos CSV.
+
+## 7.4 Cambiar el horario de una persona
 
 En la ficha de la persona, sección **Jornada**, elige la nueva jornada y la fecha **a partir de** la
 cual aplica. El cambio **no modifica** las semanas anteriores, y no puede empezar dentro de un
@@ -156,12 +184,12 @@ periodo que ya firmaron ambas partes.
 Una jornada que ya tiene personas asignadas no se edita: **duplícala**, ajusta la copia y asígnala
 con fecha de vigencia. Así los cálculos anteriores no cambian.
 
-## 7.4 Ausencia de un jefe
+## 7.5 Ausencia de un jefe
 
 En la ficha del supervisor, escribe **Ausente hasta** una fecha. Mientras dure, Recursos Humanos
 aprueba y firma por su equipo. *Terminar ausencia* lo regresa a la normalidad.
 
-## 7.5 Baja de una persona
+## 7.6 Baja de una persona
 
 En su ficha, **Dar de baja**. Su información se conserva al menos 5 años y aparece en reportes y
 kardex de periodos anteriores. Si la persona tiene equipo a cargo, primero asigna otro jefe a su equipo.
@@ -174,7 +202,7 @@ Entra con la cuenta de Sistemas. Verás el menú **Sistemas**.
 |---|---|
 | Estado | Versión, base de datos, bitácora íntegra, último respaldo, espacio libre y si el respaldo automático está activo. |
 | Respaldos | **Generar respaldo ahora**, **Verificar** (comprueba que el archivo esté completo y no haya sido modificado), **Descargar** y **Restaurar**. Abajo, la bitácora de respaldos y restauraciones. |
-| Cuentas y contraseñas | Todas las cuentas (Recursos Humanos, jefes y empleados). **Generar temporal** crea una contraseña que se muestra una sola vez; **Asignar** permite escribirla. En ambos casos la persona debe cambiarla al entrar. |
+| Cuentas y contraseñas | Todas las cuentas (Recursos Humanos, jefes y empleados). **Generar temporal** crea una contraseña que se muestra una sola vez; **Asignar** permite escribirla. En ambos casos la persona debe cambiarla al entrar. **Cambiar correo** de las cuentas de Recursos Humanos y Sistemas (usa buzones exclusivos, por ejemplo compartidos). |
 
 Los respaldos se generan solos todos los días, y también antes de cada actualización y antes de
 cada restauración.
@@ -215,5 +243,7 @@ dobles se pagan con 100 % adicional y las triples con 200 % adicional. Pendiente
 | El portal dice "en mantenimiento" | Sistemas está restaurando un respaldo. Espera unos minutos y vuelve a entrar. |
 | (Recursos Humanos) No puedo cambiar el horario desde cierta fecha | Ese periodo ya está firmado por ambas partes. Asígnalo a partir del día siguiente al último periodo firmado. |
 | (Recursos Humanos) No puedo editar una jornada | Ya tiene personas asignadas. Duplícala, ajusta la copia y asígnala con fecha de vigencia. |
+| (Recursos Humanos) La carga masiva marca errores | Cada fila con error dice qué corregir (correo repetido, jefe que no existe, jornada mal escrita…). Corrige el Excel y súbelo de nuevo: no se guarda nada hasta que no haya errores. |
+| (Recursos Humanos) Una persona aparece con "Oficina desde 04/01/2027" | Su jornada empieza a regir en esa fecha. Es normal si la cargaste con fecha futura. |
 | (Recursos Humanos) No puedo aprobar algo | La persona tiene jefe disponible: lo aprueba su jefe. Recursos Humanos solo aprueba si no hay jefe, si está dado de baja o si está ausente. |
 | (Sistemas) El estado marca "Herramientas de respaldo" en rojo | Presente no encuentra las herramientas de PostgreSQL. Consulta la guía de administración técnica. |

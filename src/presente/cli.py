@@ -321,8 +321,14 @@ def list_employees() -> None:
     try:
         with session_scope() as s:
             emps = s.scalars(select(Employee).order_by(Employee.code)).all()
-            rows = [(e.code, e.full_name, e.email, e.role.value,
-                     e.schedule.name if e.schedule else "-", boss(e),
+            from presente.services.hr import next_schedule
+
+            def jornada(e: Employee) -> str:
+                nxt = next_schedule(s, e, today)
+                cur = e.schedule.name if e.schedule else "-"
+                return f"{cur} ({nxt[0].name} desde {nxt[1]:%d/%m/%Y})" if nxt else cur
+
+            rows = [(e.code, e.full_name, e.email, e.role.value, jornada(e), boss(e),
                      "sí" if e.password_hash else "no",
                      ("sí" if e.active else "no")
                      + (f" (ausente hasta {e.away_until})" if e.away_until and e.away_until >= today
@@ -366,6 +372,36 @@ def import_file(archivo: Path, formato: str = typer.Option("csv", help="csv | zk
     typer.echo(f"Importadas: {r.imported}  Duplicadas: {r.duplicates}  Rechazadas: {len(r.rejected)}")
     for line in r.rejected[:50]:
         typer.echo(f"  - {line}")
+
+
+@app.command("importar-empleados")
+def import_employees(archivo: Path,
+                     aplicar: bool = typer.Option(False, help="Guardar (sin esto solo revisa)")) -> None:
+    """Carga masiva de personas desde Excel (.xlsx) o CSV. Primero revisa; con --aplicar guarda."""
+    from presente.services import hr, hr_import
+
+    if not archivo.is_file():
+        _fail(f"No se encontró el archivo {archivo}.")
+    with session_scope() as s:
+        a = hr_import.analyze(s, archivo.name, archivo.read_bytes())
+        for e in a.file_errors:
+            typer.secho(e, fg=typer.colors.RED)
+        for r in a.rows:
+            if r.errors:
+                typer.secho(f"  Fila {r.line} ({r.code}): {' '.join(r.errors)}", fg=typer.colors.RED)
+        typer.echo(f"Altas: {a.count('nuevo')}  Actualizaciones: {a.count('actualizar')}  "
+                   f"Sin cambios: {a.count('sin_cambios')}  Con errores: {a.count('error')}")
+        if not a.ok:
+            _fail("No se guardó nada. Corrige el archivo y vuelve a intentar.")
+        if not aplicar:
+            typer.echo("Revisión correcta. Para guardar, repite el comando con --aplicar.")
+            return
+        try:
+            r = hr_import.apply(s, a, "cli")
+        except hr.HRError as exc:
+            _fail(f"No se importó nada: {exc}")
+    typer.secho(f"Importado: {r['nuevos']} altas, {r['actualizados']} actualizaciones.",
+                fg=typer.colors.GREEN)
 
 
 @app.command("sincronizar-turnos")

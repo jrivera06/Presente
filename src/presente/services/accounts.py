@@ -11,12 +11,14 @@ Reglas:
 
 from __future__ import annotations
 
+import re
 import secrets
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from presente import audit
-from presente.models import Employee, Role
+from presente.models import SYSTEM_ROLES, Employee, Role
 from presente.security import hash_password, verify_password
 
 MIN_PASSWORD = 12
@@ -90,3 +92,21 @@ def change_own_password(session: Session, user: Employee, current: str, new: str
     user.must_change_password = False
     audit.record(session, actor=user.email, action="account.password_change", entity="employee",
                  entity_id=user.id, payload={})
+
+
+def change_system_email(session: Session, actor: Employee, target: Employee, email: str) -> None:
+    """Sistemas cambia el correo de una cuenta de sistema (RH o SIS); usa un buzón exclusivo."""
+    email = email.strip().lower()
+    if actor.role != Role.SYSTEMS:
+        raise AccountError("Solo Sistemas puede cambiar el correo de las cuentas de sistema.")
+    if target.role not in SYSTEM_ROLES:
+        raise AccountError("El correo de las personas lo cambia Recursos Humanos.")
+    if not re.match(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", email):
+        raise AccountError("Correo no válido.")
+    other = session.scalar(select(Employee).where(Employee.email == email, Employee.id != target.id))
+    if other is not None:
+        raise AccountError(f"Ese correo ya lo usa {other.full_name}. Usa un buzón exclusivo.")
+    before = target.email
+    target.email = email
+    audit.record(session, actor=actor.email, action="account.email_change", entity="employee",
+                 entity_id=target.id, payload={"before": before, "after": email})

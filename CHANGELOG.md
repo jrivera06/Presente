@@ -2,6 +2,19 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y versionado semántico.
 
+## [0.4.0] - 2026-12-07
+
+### Agregado
+- **Carga masiva de personas** desde Excel (.xlsx) o CSV: plantilla descargable con
+  instrucciones y lista de jornadas; revisión previa fila por fila sin guardar nada; confirmación
+  que guarda todo o nada. Actualiza por número de empleado; no da de baja a quien no viene.
+  Portal (`/rh/empleados/importar`) y comando `importar-empleados [--aplicar]`.
+- Sistemas puede cambiar el correo de las cuentas de sistema (RH y SIS).
+- Listados muestran la próxima jornada programada ("Oficina desde 04/01/2027").
+
+### Dependencias
+- `openpyxl` (lectura y escritura de Excel).
+
 ## [0.3.0] - 2026-12-07
 
 ### Agregado

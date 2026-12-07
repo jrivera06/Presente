@@ -30,6 +30,7 @@ from presente.models import (
 )
 from presente.notify import Message, Notifier
 from presente.services.authority import approvers_for
+from presente.services.hr import schedule_on
 
 
 @dataclass(frozen=True)
@@ -89,7 +90,7 @@ def run_reminders(session: Session, notifier: Notifier, settings: Settings,
     sent = 0
     employees = session.scalars(select(Employee).where(Employee.active.is_(True))).all()
     for emp in employees:
-        s = emp.schedule
+        s = schedule_on(session, emp, today)
         if s is None or today.weekday() not in s.weekday_set:
             continue
         punches = session.scalars(select(Punch).where(

@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block content %}
+{% set tab = 'jornadas' %}{% include "_rh_nav.html" %}
+<section>
+  <h2>Jornadas</h2>
+  <table>
+    <tr><th>Nombre</th><th>Días</th><th>Horario</th><th>Comida</th><th class="num">Horas/semana</th><th>Estado</th></tr>
+    {% for s, used, mins, warns in rows %}
+    <tr><td><a href="/rh/jornadas/{{ s.id }}">{{ s.name }}</a></td>
+      <td>{% for d in s.weekday_set|sort %}{{ dias[d][:2] }} {% endfor %}</td>
+      <td>{{ s.start_time.strftime('%H:%M') }}-{{ s.end_time.strftime('%H:%M') }}</td>
+      <td>{% if s.meal_start %}{{ s.meal_start.strftime('%H:%M') }} ({{ s.meal_minutes }} min{{ ', pagada' if s.meal_counts_as_work }}){% else %}—{% endif %}</td>
+      <td class="num">{{ mins|hm }}</td>
+      <td>{% if used %}<span class="tag">En uso</span>{% else %}<span class="tag ok">Libre</span>{% endif %}
+          {% for w in warns %}<br><span class="tag warn">{{ w }}</span>{% endfor %}</td></tr>
+    {% else %}<tr><td colspan="6">Aún no hay jornadas.</td></tr>{% endfor %}
+  </table>
+</section>
+
+{% macro schedule_form(action, s=None, disabled=False) %}
+<form method="post" action="{{ action }}">
+  <input type="hidden" name="token" value="{{ csrf }}">
+  <fieldset {{ 'disabled' if disabled }} style="border:none;padding:0">
+  <div class="grid2">
+    <label>Nombre<input name="name" value="{{ s.name if s else '' }}" required></label>
+    <label>Entrada<input type="time" name="start" value="{{ s.start_time.strftime('%H:%M') if s else '09:00' }}" required></label>
+    <label>Salida<input type="time" name="end" value="{{ s.end_time.strftime('%H:%M') if s else '18:00' }}" required></label>
+    <label>Comida a las (vacío = sin comida)<input type="time" name="meal_start" value="{{ s.meal_start.strftime('%H:%M') if s and s.meal_start else ('' if s else '14:00') }}"></label>
+    <label>Minutos de comida<input type="number" name="meal_minutes" min="1" max="180" value="{{ s.meal_minutes if s else 60 }}"></label>
+    <label>¿La persona puede salir a comer?<select name="meal_paid">
+      <option value="0" {{ 'selected' if not (s and s.meal_counts_as_work) }}>Sí — la comida no cuenta como trabajada</option>
+      <option value="1" {{ 'selected' if s and s.meal_counts_as_work }}>No — la comida cuenta como trabajada (art. 64)</option></select></label>
+  </div>
+  <p>Días laborables:
+    {% for d in range(7) %}<label class="inline"><input type="checkbox" name="dias" value="{{ d }}" {{ 'checked' if (s and d in s.weekday_set) or (not s and d < 5) }}> {{ dias[d] }}</label>{% endfor %}</p>
+  {% if not disabled %}<button class="primary">{{ 'Guardar cambios' if s else 'Crear jornada' }}</button>{% endif %}
+  </fieldset>
+</form>
+{% endmacro %}
+
+{% if edit %}
+<section>
+  <h3>Jornada: {{ edit.name }}</h3>
+  {% if in_use %}
+  <p class="msg">Esta jornada ya está asignada. Para no alterar cálculos y firmas anteriores no se edita:
+     duplícala, ajusta la copia y asígnala a las personas con una fecha de vigencia.</p>
+  {{ schedule_form('#', edit, True) }}
+  <form method="post" action="/rh/jornadas/{{ edit.id }}/duplicar" style="margin-top:10px">
+    <input type="hidden" name="token" value="{{ csrf }}">
+    Nombre de la copia <input name="name" value="{{ edit.name }} (nueva)" required> <button class="primary">Duplicar</button>
+  </form>
+  {% else %}
+  {{ schedule_form('/rh/jornadas/' ~ edit.id, edit) }}
+  {% endif %}
+  <p><a href="/rh/jornadas">← Nueva jornada</a></p>
+</section>
+{% else %}
+<section>
+  <h3>Nueva jornada</h3>
+  {{ schedule_form('/rh/jornadas') }}
+</section>
+{% endif %}
+{% endblock %}

@@ -41,7 +41,19 @@ def load_days(session: Session, emp: Employee, start: date, end: date,
     rows = session.scalars(select(Punch).where(
         Punch.employee_id == emp.id, Punch.ts >= a, Punch.ts < b)).all()
     punches = [PunchData(ts=p.ts, kind=p.kind) for p in rows]
-    return build_days(punches, schedule_spec(emp.schedule), tz, start, end)
+    from presente.services.hr import schedule_resolver
+
+    resolve = schedule_resolver(session, emp)
+    cache: dict[int | None, ScheduleSpec] = {}
+
+    def spec_for(d: date) -> ScheduleSpec:
+        s = resolve(d)
+        key = s.id if s else None
+        if key not in cache:
+            cache[key] = schedule_spec(s)
+        return cache[key]
+
+    return build_days(punches, spec_for, tz, start, end)
 
 
 def approved_overtime(session: Session, emp_id: int, start: date, end: date) -> dict[date, int]:

@@ -18,6 +18,29 @@
   button.primary { background:var(--c); color:#fff; border:none; padding:6px 12px; border-radius:4px; cursor:pointer; }
   input, select, textarea { font:inherit; padding:4px 6px; }
   small { color:#666; }
+  .sub { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:16px; }
+  .sub a { background:#fff; border:1px solid #d0d7de; padding:6px 12px; border-radius:16px; color:var(--c); text-decoration:none; font-size:14px; }
+  .sub a.on { background:var(--c); color:#fff; border-color:var(--c); }
+  .cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:12px; }
+  .card { background:#fff; border-radius:8px; padding:14px; box-shadow:0 1px 2px rgba(0,0,0,.08); text-decoration:none; color:inherit; }
+  .card b { display:block; font-size:28px; color:var(--c); }
+  .num { text-align:right; font-variant-numeric:tabular-nums; }
+  .tag { display:inline-block; padding:1px 8px; border-radius:10px; font-size:12px; background:#eef1f4; }
+  .tag.warn { background:#fff3e0; color:var(--warn); } .tag.ok { background:#e8f5e9; color:var(--ok); }
+  .tag.off { background:#fdecea; color:#b3261e; }
+  label.inline { margin-right:10px; white-space:nowrap; }
+  .grid2 { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:10px 20px; }
+  .grid2 label { display:block; font-size:13px; color:#444; }
+  .grid2 input, .grid2 select { width:100%; box-sizing:border-box; }
+  tr.total td { font-weight:600; border-top:2px solid #999; }
+  .print-only { display:none; }
+  @media print {
+    header, .sub, .no-print, form, .msg { display:none !important; }
+    body { background:#fff; } main { margin:0; max-width:none; }
+    section { box-shadow:none; padding:0; }
+    .print-only { display:block; }
+    th, td { font-size:11px; padding:3px 4px; }
+  }
 </style>
 </head>
 <body>
@@ -25,8 +48,9 @@
   <strong>Presente</strong>
   {% if user %}
   <nav>
-    <a href="/portal">Mi jornada</a>
-    {% if user.role in ("supervisor", "admin") %}<a href="/portal/equipo">Mi equipo</a>{% endif %}
+    {% if user.role != "admin" or user.schedule_id %}<a href="/portal">Mi jornada</a>{% endif %}
+    {% if user.role == "admin" %}<a href="/rh">Recursos Humanos</a><a href="/portal/equipo">Aprobaciones</a>
+    {% elif user.role == "supervisor" %}<a href="/portal/equipo">Mi equipo</a>{% endif %}
     <form method="post" action="/logout" style="display:inline">
       <input type="hidden" name="token" value="{{ csrf }}"><button>Salir</button>
     </form>

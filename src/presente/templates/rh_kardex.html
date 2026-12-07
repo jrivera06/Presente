@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block content %}
+{% set tab = 'kardex' %}{% include "_rh_nav.html" %}
+<section>
+  <h2 class="no-print">Kardex de asistencia</h2>
+  <form method="get" class="no-print">
+    <select name="empleado" required><option value="">— Selecciona persona —</option>
+      {% for e in emps %}<option value="{{ e.id }}" {{ 'selected' if empleado == e.id|string }}>{{ e.code }} · {{ e.full_name }}{{ ' (baja)' if not e.active }}</option>{% endfor %}</select>
+    del <input type="date" name="desde" value="{{ desde.isoformat() }}"> al <input type="date" name="hasta" value="{{ hasta.isoformat() }}">
+    <button class="primary">Ver</button>
+    {% if k %}<button name="formato" value="csv">Descargar CSV (Excel)</button>
+    <button type="button" onclick="window.print()">Imprimir / PDF</button>{% endif %}
+  </form>
+  {% if k %}
+  <h2 style="margin-bottom:4px">Kardex de asistencia — {{ k.employee.full_name }}</h2>
+  <p style="margin-top:0">Número de empleado: <b>{{ k.employee.code }}</b> · Jefe: {{ k.employee.supervisor.full_name if k.employee.supervisor else 'Recursos Humanos' }}
+     · Periodo: <b>{{ k.start.strftime('%d/%m/%Y') }} al {{ k.end.strftime('%d/%m/%Y') }}</b></p>
+  <table>
+    <tr><th>Fecha</th><th>Día</th><th>Horario</th><th>Checadas</th><th class="num">Trabajadas</th>
+        <th class="num">Extra dobles</th><th class="num">Extra triples</th><th class="num">Sin autorizar</th><th>Observaciones</th></tr>
+    {% for d in k.days %}
+    <tr {% if d.schedule == 'Descanso' %}style="color:#777"{% endif %}>
+      <td style="white-space:nowrap">{{ d.day.strftime('%d/%m/%Y') }}</td><td>{{ d.weekday }}</td><td style="white-space:nowrap">{{ d.schedule }}</td>
+      <td>{% for t, h, a in d.punches %}{{ t }} {{ h }}{% if a %}*{% endif %}{{ '; ' if not loop.last }}{% endfor %}</td>
+      <td class="num">{{ d.worked_min|hm if d.worked_min else '' }}</td>
+      <td class="num">{{ d.ot_double_min|hm if d.ot_double_min else '' }}</td>
+      <td class="num">{{ d.ot_triple_min|hm if d.ot_triple_min else '' }}</td>
+      <td class="num">{{ d.ot_unauthorized_min|hm if d.ot_unauthorized_min else '' }}</td>
+      <td class="warn">{{ d.anomalies|join('; ') }}</td></tr>
+    {% endfor %}
+    <tr class="total"><td colspan="4">Totales</td><td class="num">{{ k.total('worked_min')|hm }}</td>
+      <td class="num">{{ k.total('ot_double_min')|hm }}</td><td class="num">{{ k.total('ot_triple_min')|hm }}</td>
+      <td class="num">{{ k.total('ot_unauthorized_min')|hm }}</td><td></td></tr>
+  </table>
+  <p><small>* Checada registrada por enmienda aprobada.</small></p>
+
+  <h3>Resúmenes y firmas del periodo</h3>
+  <table>
+    <tr><th>Periodo</th><th>Del</th><th>Al</th><th>Versión</th><th>Estado</th><th>Huella (SHA-256)</th></tr>
+    {% for s in k.statements %}
+    <tr><td>{{ 'Semanal' if s.period_type == 'week' else 'Quincenal' }}</td><td>{{ s.period_start.strftime('%d/%m/%Y') }}</td><td>{{ s.period_end.strftime('%d/%m/%Y') }}</td><td>{{ s.version }}</td>
+      <td>{{ {'pending_employee':'Falta firma de la persona','pending_employer':'Falta firma del patrón','signed':'Firmado por ambas partes','disputed':'Inconformidad'}[s.status] }}</td>
+      <td><small>{{ s.sha256[:16] }}…</small></td></tr>
+    {% else %}<tr><td colspan="6">Sin resúmenes generados en el periodo.</td></tr>{% endfor %}
+  </table>
+
+  {% if k.amendments %}
+  <h3>Enmiendas</h3>
+  <table>
+    <tr><th>Checada</th><th>Fecha y hora</th><th>Motivo</th><th>Estado</th></tr>
+    {% for a in k.amendments %}<tr><td>{{ {'IN':'Entrada','OUT':'Salida','BREAK_START':'Sale a comer','BREAK_END':'Regresa de comer'}[a.punch_kind] }}</td>
+      <td>{{ a.requested_ts.astimezone(generated.tzinfo).strftime('%d/%m/%Y %H:%M') }}</td><td>{{ a.reason }}</td>
+      <td>{{ {'pending':'Pendiente','approved':'Aprobada','rejected':'Rechazada'}[a.status] }}</td></tr>{% endfor %}
+  </table>
+  {% endif %}
+  <p class="print-only" style="margin-top:30px"><small>Generado por Presente el {{ generated.strftime('%d/%m/%Y %H:%M') }}. Los registros originales se conservan sin modificaciones; las correcciones constan como enmiendas aprobadas.</small></p>
+  {% endif %}
+</section>
+{% endblock %}

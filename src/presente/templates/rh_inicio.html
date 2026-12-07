@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block content %}
+{% set tab = 'inicio' %}{% include "_rh_nav.html" %}
+<h2>Recursos Humanos</h2>
+<div class="cards">
+  <a class="card" href="/rh/empleados"><b>{{ active }}</b>personas activas</a>
+  <a class="card" href="/rh/firmas?filtro=employee"><b>{{ pend_emp }}</b>resúmenes esperando firma de la persona</a>
+  <a class="card" href="/rh/firmas?filtro=employer"><b>{{ pend_jefe }}</b>resúmenes esperando firma del jefe o RH</a>
+  <a class="card" href="/rh/firmas?filtro=disputed"><b>{{ disputas }}</b>inconformidades por revisar</a>
+  <a class="card" href="/portal/equipo"><b>{{ solicitudes.amendments + solicitudes.overtime }}</b>enmiendas y tiempo extra por aprobar (en toda la empresa)</a>
+</div>
+<section style="margin-top:20px">
+  <h3>Personas que atiende Recursos Humanos</h3>
+  <small>No tienen jefe asignado o su jefe está ausente o dado de baja. RH aprueba sus enmiendas, tiempo extra y firma sus resúmenes como patrón.</small>
+  <table>
+    <tr><th>Código</th><th>Nombre</th><th>Motivo</th><th></th></tr>
+    {% for e in sin_jefe %}
+    <tr><td>{{ e.code }}</td><td>{{ e.full_name }}</td>
+      <td>{% if not e.supervisor %}Sin jefe asignado{% elif not e.supervisor.active %}Jefe dado de baja{% else %}Jefe ausente hasta {{ e.supervisor.away_until.strftime('%d/%m/%Y') }}{% endif %}</td>
+      <td><a href="/rh/empleados/{{ e.id }}">Asignar jefe</a></td></tr>
+    {% else %}<tr><td colspan="4">Todas las personas tienen un jefe disponible.</td></tr>{% endfor %}
+  </table>
+</section>
+{% endblock %}

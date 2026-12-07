@@ -109,6 +109,24 @@ class Employee(Base):
     supervisor: Mapped[Employee | None] = relationship(remote_side=[id])
 
 
+class EmployeeSchedule(Base):
+    """Historial de jornadas por persona: cada asignación rige desde `valid_from`.
+
+    Así un cambio de horario no altera el cálculo de periodos anteriores (evidencia legal).
+    """
+
+    __tablename__ = "employee_schedules"
+    __table_args__ = (UniqueConstraint("employee_id", "valid_from"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    employee_id: Mapped[int] = mapped_column(ForeignKey("employees.id"), index=True)
+    schedule_id: Mapped[int | None] = mapped_column(ForeignKey("work_schedules.id"))  # None = sin jornada
+    valid_from: Mapped[date] = mapped_column(Date)
+    created_by: Mapped[str] = mapped_column(String(200), default="sistema")
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+    schedule: Mapped[WorkSchedule | None] = relationship()
+
+
 class ImportBatch(Base):
     """Cada archivo o sincronización recibida. El SHA-256 evita importar dos veces lo mismo."""
 

@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block content %}
+{% set tab = 'extra' %}{% include "_rh_nav.html" %}
+<section>
+  <h2>Reporte de horas extra</h2>
+  <form method="get" class="no-print">
+    Del <input type="date" name="desde" value="{{ desde.isoformat() }}"> al <input type="date" name="hasta" value="{{ hasta.isoformat() }}">
+    Equipo de <select name="supervisor"><option value="">Todos</option>{% for s in supervisors %}<option value="{{ s.id }}" {{ 'selected' if supervisor == s.id|string }}>{{ s.full_name }}</option>{% endfor %}</select>
+    <button class="primary">Ver</button>
+    <button name="formato" value="csv">Descargar CSV (Excel)</button>
+    <button type="button" onclick="window.print()">Imprimir / PDF</button>
+  </form>
+  <p class="print-only">Periodo: {{ desde.strftime('%d/%m/%Y') }} al {{ hasta.strftime('%d/%m/%Y') }}</p>
+  <small>Horas en formato h:mm. Dobles y triples se clasifican con los topes semanales del año (lunes a domingo).
+    "Sin autorizar" es tiempo fuera de jornada sin autorización: no es tiempo extra reconocido y debe aclararse.</small>
+  <table>
+    <tr><th>Código</th><th>Nombre</th><th>Jefe</th><th class="num">Trabajadas</th><th class="num">Ordinarias</th>
+        <th class="num">Extra dobles</th><th class="num">Extra triples</th><th class="num">Rebasa tope</th>
+        <th class="num">Sin autorizar</th><th class="num">Días con extra</th><th class="num">Días con observ.</th><th class="no-print"></th></tr>
+    {% for r in rows %}
+    <tr><td>{{ r.employee.code }}</td><td>{{ r.employee.full_name }}{% if not r.employee.active %} <span class="tag off">Baja</span>{% endif %}</td><td>{{ r.supervisor }}</td>
+      <td class="num">{{ r.worked_min|hm }}</td><td class="num">{{ r.ordinary_min|hm }}</td>
+      <td class="num">{{ r.ot_double_min|hm }}</td><td class="num">{{ r.ot_triple_min|hm }}</td>
+      <td class="num">{% if r.ot_over_limit_min %}<span class="tag off">{{ r.ot_over_limit_min|hm }}</span>{% else %}0:00{% endif %}</td>
+      <td class="num">{% if r.ot_unauthorized_min %}<span class="tag warn">{{ r.ot_unauthorized_min|hm }}</span>{% else %}0:00{% endif %}</td>
+      <td class="num">{{ r.days_with_ot }}</td><td class="num">{{ r.days_with_anomalies }}</td>
+      <td class="no-print"><a href="/rh/kardex?empleado={{ r.employee.id }}&desde={{ desde.isoformat() }}&hasta={{ hasta.isoformat() }}">Kardex</a></td></tr>
+    {% else %}<tr><td colspan="12">Sin datos en el periodo.</td></tr>{% endfor %}
+    {% if rows %}
+    <tr class="total"><td colspan="3">Total</td>
+      <td class="num">{{ totals.worked_min|hm }}</td><td class="num">{{ totals.ordinary_min|hm }}</td>
+      <td class="num">{{ totals.ot_double_min|hm }}</td><td class="num">{{ totals.ot_triple_min|hm }}</td>
+      <td class="num">{{ totals.ot_over_limit_min|hm }}</td><td class="num">{{ totals.ot_unauthorized_min|hm }}</td><td colspan="3"></td></tr>
+    {% endif %}
+  </table>
+</section>
+{% endblock %}

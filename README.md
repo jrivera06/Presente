@@ -67,10 +67,24 @@ presente servir                          # http://localhost:8090
 | `presente diagnostico` | Revisa `.env`, conexión a la base, esquema, llave y puerto (sin mostrar secretos). |
 | `presente listar-empleados` | Personas con rol, jornada, supervisor y si tienen contraseña. |
 | `presente asignar-supervisor E001 sup@empresa.com` | Asigna o cambia el supervisor. |
-| `presente asignar-jornada E001 Oficina` | Asigna o cambia la jornada. |
+| `presente asignar-jornada E001 Oficina --desde 2027-01-04` | Asigna o cambia la jornada a partir de una fecha. |
 | `presente cambiar-contrasena E001 [--mostrar]` | Asigna o cambia la contraseña del portal (mínimo 12). |
 | `presente ausencia S001 --hasta 2027-01-15` | El jefe se va de vacaciones: mientras tanto aprueba RH (`--quitar` para terminar). |
 | `presente version` | Versión instalada. |
+
+### Módulo de Recursos Humanos (portal `/rh`)
+
+Entra con la cuenta `RH`. Desde el navegador puedes:
+
+| Sección | Qué hace |
+|---|---|
+| **Inicio** | Personas activas, firmas pendientes (de personas y de jefes), inconformidades, solicitudes por aprobar y quién no tiene jefe disponible. |
+| **Empleados** | Alta, edición, jefe directo, ID de Entra, contraseña del portal, ausencias del jefe, baja y reactivación (nunca se borra a nadie). |
+| **Jornadas** | Alta y edición de jornadas. Una jornada ya asignada no se edita: se duplica y se asigna con fecha de vigencia. Avisa si rebasa el máximo legal semanal. |
+| **Asignar jornada** | Desde la ficha del empleado, con fecha "a partir de". Cambiar el horario **no altera** cálculos anteriores ni periodos firmados. |
+| **Horas extra** | Por persona y periodo (o por equipo): ordinarias, extra dobles y triples, tiempo que rebasa el tope legal y tiempo fuera de jornada sin autorizar. CSV para Excel o imprimir/PDF. |
+| **Kardex** | Asistencia día por día de una persona: horario, checadas (con marca de enmienda), horas, extra, observaciones, enmiendas y estado de firmas. CSV o imprimir/PDF. |
+| **Firmas pendientes** | Quién debe firmar (la persona o su jefe/RH), cuántos días lleva pendiente e inconformidades. CSV. Botón para generar resúmenes a mano. |
 
 ### Quién aprueba qué
 

@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% block content %}
+{% set tab = 'empleados' %}{% include "_rh_nav.html" %}
+{% set role_names = {'employee':'Empleado','supervisor':'Supervisor (aprueba a su equipo)','admin':'Recursos Humanos / admin (sin jornada)'} %}
+{% if not emp %}
+<section>
+  <h2>Alta de empleado</h2>
+  <form method="post" action="/rh/empleados">
+    <input type="hidden" name="token" value="{{ csrf }}">
+    <div class="grid2">
+      <label>Número de empleado (el mismo del reloj checador)<input name="code" required></label>
+      <label>Nombre completo<input name="name" required></label>
+      <label>Correo (para Teams y el portal)<input type="email" name="email" required></label>
+      <label>Rol<select name="role">{% for r in roles %}<option value="{{ r.value }}">{{ role_names[r.value] }}</option>{% endfor %}</select></label>
+      <label>Jefe directo<select name="supervisor_id"><option value="">— Sin jefe (lo atiende RH) —</option>{% for s in supervisors %}<option value="{{ s.id }}">{{ s.full_name }}</option>{% endfor %}</select></label>
+      <label>ID de Entra (para Teams Turnos, opcional)<input name="entra_id" placeholder="00000000-0000-..."></label>
+      <label>Jornada<select name="schedule_id"><option value="">— Sin jornada —</option>{% for s in schedules %}<option value="{{ s.id }}">{{ s.name }} ({{ s.start_time.strftime('%H:%M') }}-{{ s.end_time.strftime('%H:%M') }})</option>{% endfor %}</select></label>
+      <label>Jornada vigente desde<input type="date" name="valid_from" value="{{ today.isoformat() }}"></label>
+      <label>Contraseña inicial del portal (opcional, mín. 12)<input type="password" name="password" minlength="12" autocomplete="new-password"></label>
+    </div>
+    <p><button class="primary">Dar de alta</button> <a href="/rh/empleados">Cancelar</a></p>
+  </form>
+</section>
+{% else %}
+<section>
+  <h2>{{ emp.full_name }} <small>({{ emp.code }})</small>
+    {% if emp.active %}<span class="tag ok">Activo</span>{% else %}<span class="tag off">Baja</span>{% endif %}
+    {% if emp.away_until and emp.away_until >= today %}<span class="tag warn">Ausente hasta {{ emp.away_until.strftime('%d/%m/%Y') }}</span>{% endif %}</h2>
+  {% if is_hr %}<p class="msg">Cuenta de sistema de Recursos Humanos: siempre es administrador, no lleva jornada y no se puede dar de baja.</p>{% endif %}
+  <form method="post" action="/rh/empleados/{{ emp.id }}">
+    <input type="hidden" name="token" value="{{ csrf }}">
+    <div class="grid2">
+      <label>Nombre completo<input name="name" value="{{ emp.full_name }}" required></label>
+      <label>Correo<input type="email" name="email" value="{{ emp.email }}" required></label>
+      <label>Rol<select name="role" {{ 'disabled' if is_hr }}>{% for r in roles %}<option value="{{ r.value }}" {{ 'selected' if emp.role == r.value }}>{{ role_names[r.value] }}</option>{% endfor %}</select>
+        {% if is_hr %}<input type="hidden" name="role" value="admin">{% endif %}</label>
+      {% if emp.role != 'admin' %}
+      <label>Jefe directo<select name="supervisor_id"><option value="">— Sin jefe (lo atiende RH) —</option>{% for s in supervisors %}<option value="{{ s.id }}" {{ 'selected' if emp.supervisor_id == s.id }}>{{ s.full_name }}</option>{% endfor %}</select></label>
+      {% endif %}
+      <label>ID de Entra (Teams Turnos)<input name="entra_id" value="{{ emp.entra_object_id or '' }}"></label>
+    </div>
+    {% if team %}<p><small>Tiene {{ team }} persona(s) a cargo.</small></p>{% endif %}
+    <p><button class="primary">Guardar datos</button>
+       <a href="/rh/kardex?empleado={{ emp.id }}">Ver kardex</a></p>
+  </form>
+</section>
+
+{% if not is_hr %}
+<section>
+  <h3>Jornada</h3>
+  <p>Vigente hoy: <strong>{{ current.name if current else 'Sin jornada' }}</strong>
+     {% if current %}<small>({{ current.start_time.strftime('%H:%M') }}-{{ current.end_time.strftime('%H:%M') }})</small>{% endif %}</p>
+  <table>
+    <tr><th>Desde</th><th>Jornada</th><th>Registró</th></tr>
+    {% for h in history %}<tr><td>{{ 'Inicio' if h.valid_from.year == 2000 else h.valid_from.strftime('%d/%m/%Y') }}</td><td>{{ h.schedule.name if h.schedule else 'Sin jornada' }}</td><td><small>{{ h.created_by }}</small></td></tr>
+    {% else %}<tr><td colspan="3">{{ emp.schedule.name if emp.schedule else 'Sin historial' }}</td></tr>{% endfor %}
+  </table>
+  <form method="post" action="/rh/empleados/{{ emp.id }}/jornada" style="margin-top:10px">
+    <input type="hidden" name="token" value="{{ csrf }}">
+    Asignar <select name="schedule_id"><option value="">— Sin jornada —</option>{% for s in schedules %}<option value="{{ s.id }}">{{ s.name }} ({{ s.start_time.strftime('%H:%M') }}-{{ s.end_time.strftime('%H:%M') }})</option>{% endfor %}</select>
+    a partir del <input type="date" name="valid_from" value="{{ today.isoformat() }}" required>
+    <button class="primary">Asignar</button>
+  </form>
+  <small>El cambio no modifica los cálculos anteriores a esa fecha.{% if signed_until %} Los periodos hasta el {{ signed_until.strftime('%d/%m/%Y') }} ya están firmados y no se pueden cambiar.{% endif %}</small>
+</section>
+{% endif %}
+
+<section>
+  <h3>Acceso y estado</h3>
+  <form method="post" action="/rh/empleados/{{ emp.id }}/contrasena">
+    <input type="hidden" name="token" value="{{ csrf }}">
+    Nueva contraseña del portal <input type="password" name="password" minlength="12" required autocomplete="new-password">
+    <button>Cambiar contraseña</button>
+  </form>
+  {% if emp.role == 'supervisor' %}
+  <form method="post" action="/rh/empleados/{{ emp.id }}/ausencia" style="margin-top:10px">
+    <input type="hidden" name="token" value="{{ csrf }}">
+    Ausente (vacaciones, incapacidad) hasta <input type="date" name="until" value="{{ emp.away_until.isoformat() if emp.away_until else '' }}">
+    <button>Guardar ausencia</button>
+    {% if emp.away_until %}<button name="until" value="">Terminar ausencia</button>{% endif %}
+    <br><small>Mientras esté ausente, Recursos Humanos aprueba y firma por su equipo.</small>
+  </form>
+  {% endif %}
+  {% if not is_hr and emp.id != user.id %}
+  <form method="post" action="/rh/empleados/{{ emp.id }}/estado" style="margin-top:10px">
+    <input type="hidden" name="token" value="{{ csrf }}">
+    {% if emp.active %}<button name="active" value="0">Dar de baja</button> <small>La información se conserva al menos 5 años; no se borra.</small>
+    {% else %}<button name="active" value="1">Reactivar</button>{% endif %}
+  </form>
+  {% endif %}
+</section>
+{% endif %}
+{% endblock %}

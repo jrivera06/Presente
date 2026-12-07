@@ -52,10 +52,12 @@ src/presente/
   audit.py           bitácora con hash encadenado
   rules/             motor de cálculo (funciones puras) + politicas/mx_lft.yaml
   ingest/            adaptadores de entrada (base, csv_batch, teams_shifts) + service
-  services/          timesheet, workflow (enmiendas, tiempo extra), statements, reminders
+  services/          timesheet, workflow (enmiendas, tiempo extra), statements, reminders,
+                     authority (quién aprueba a quién), hr (personas, jornadas, reportes)
   notify.py          avisos (console, teams_workflow)
   scheduler.py       tareas programadas (APScheduler)
   web.py, templates/ portal y API (FastAPI + Jinja2)
+  web_rh.py          portal de Recursos Humanos (/rh), solo rol admin
   cli.py             comandos `presente ...`
 migrations/          Alembic
 tests/               pytest, datos ficticios
@@ -87,10 +89,15 @@ docs/                PROYECTO, ARQUITECTURA, ESTADO, decisiones/, integraciones/
    sistema `RH`, rol admin, sin jornada) solo aprueba cuando no hay jefe disponible (sin jefe,
    jefe inactivo o ausente). La regla vive en `services/authority.py`; no la dupliques. Las
    cadenas de supervisión no pueden ser circulares.
-8. **Portabilidad de BD**: solo tipos genéricos de SQLAlchemy; fechas en UTC (`UTCDateTime`);
+8. **Jornadas con vigencia.** La jornada de una persona se asigna con `hr.assign_schedule(...,
+   valid_from)`; nunca cambies `Employee.schedule_id` directamente ni edites una jornada en uso.
+   El cálculo usa la jornada vigente de cada día (`hr.schedule_resolver`). No se permite que una
+   asignación empiece dentro de un periodo ya firmado.
+9. **Bajas, no borrados.** Las personas se dan de baja (`active=False`); nunca se eliminan.
+10. **Portabilidad de BD**: solo tipos genéricos de SQLAlchemy; fechas en UTC (`UTCDateTime`);
    nada específico de PostgreSQL. Debe poder migrar a MySQL o SQL Server.
-9. **Sin dependencias de nube en el núcleo.** Azure/AWS son destinos de despliegue, no SDKs.
-10. **Tono humano.** Los mensajes al personal son respetuosos y explican el porqué; el objetivo
+11. **Sin dependencias de nube en el núcleo.** Azure/AWS son destinos de despliegue, no SDKs.
+12. **Tono humano.** Los mensajes al personal son respetuosos y explican el porqué; el objetivo
     es cuidar el tiempo de las personas, no vigilarlas.
 
 ## 6. Seguridad (obligatorio)

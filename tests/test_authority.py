@@ -140,7 +140,8 @@ def test_portal_rh_ve_solo_lo_que_le_toca(engine, session, people, hr, monkeypat
     tok = c.get("/login").text.split('name="token" value="')[1].split('"')[0]
     r = c.post("/login", data={"email": "rh@ejemplo.test", "password": "claveDeRH-123456",
                                "token": tok})
-    assert r.status_code == 200 and str(r.url).endswith("/portal/equipo")
+    assert r.status_code == 200 and str(r.url).endswith("/rh")
+    r = c.get("/portal/equipo")
     assert "Otra Persona" in r.text          # E002 sin jefe: la ve RH
     assert "Persona Demo" not in r.text      # E001 tiene jefe disponible: no la ve RH
     get_settings.cache_clear()

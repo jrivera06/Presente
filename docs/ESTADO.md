@@ -1,6 +1,6 @@
 # Estado del proyecto — bitácora de traspaso
 
-**Versión:** 0.1.2 · **Rama de trabajo:** `feat/python-v0.1` · **Última sesión:** 2026-12-05
+**Versión:** 0.2.0 · **Rama de trabajo:** `feat/python-v0.1` · **Última sesión:** 2026-12-07
 
 ## Dónde estamos
 
@@ -30,6 +30,16 @@ aplicaciones (SEPAF). Ver CHANGELOG.md.
 Pregunta del responsable: ¿quién revisa al supervisor? Se definió la cuenta de sistema RH
 (superadmin sin jornada que aprueba solo en ausencia del jefe), ausencias temporales y bloqueo de
 cadenas circulares (ADR 0007, v0.1.2, 46 pruebas).
+
+## Sesión 2026-12-07 — módulo de Recursos Humanos
+
+Portal `/rh` (empleados, jornadas, horas extra, kardex, firmas pendientes), historial de jornadas
+con vigencia (ADR 0008, migración 0003). 57 pruebas; validado en PostgreSQL 16 con actualización
+de una base existente.
+
+Ideas siguientes para RH: recordatorio por Teams a quien tiene firmas pendientes, reporte para
+la autoridad (PDF por persona/periodo con firmas), exportación a nómina, carga masiva de
+empleados por CSV, reportes del equipo para supervisores.
 
 ## Pendientes (en orden)
 

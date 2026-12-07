@@ -2,6 +2,23 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y versionado semántico.
 
+## [0.2.0] - 2026-12-07
+
+### Agregado
+- **Portal de Recursos Humanos** (`/rh`, solo rol admin): tablero, empleados (alta, edición,
+  jefe, contraseña, ausencias, baja/reactivación), jornadas (alta, edición, duplicado),
+  reporte de horas extra, kardex de asistencia y firmas pendientes; CSV para Excel e
+  impresión/PDF.
+- Historial de jornadas por persona con fecha de vigencia (migración 0003, ADR 0008).
+- `asignar-jornada` y `crear-empleado` aceptan `--desde`; `crear-jornada` acepta `--comida-pagada`.
+- Generación manual de resúmenes desde el portal.
+
+### Cambiado
+- El cálculo usa la jornada vigente de cada día; cambiar un horario no altera periodos anteriores.
+- No se puede asignar una jornada que empiece dentro de un periodo ya firmado.
+- Una jornada en uso no se edita (se duplica). Aviso si una jornada rebasa el máximo legal semanal.
+- RH entra directo a `/rh`; menú "Recursos Humanos" y "Aprobaciones".
+
 ## [0.1.2] - 2026-12-05
 
 ### Agregado

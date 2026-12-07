@@ -12,16 +12,15 @@ import logging
 from datetime import datetime, timedelta
 
 from apscheduler.schedulers.background import BackgroundScheduler
-from sqlalchemy import select
 
 from presente.config import Settings
 from presente.db import session_scope
 from presente.ingest.base import IngestError
 from presente.ingest.service import import_from_source
 from presente.ingest.teams_shifts import TeamsShiftsSource
-from presente.models import Employee, PeriodType
+from presente.models import PeriodType
 from presente.notify import build_notifier
-from presente.services import statements
+from presente.services import hr
 from presente.services.reminders import run_reminders
 
 log = logging.getLogger("presente.scheduler")
@@ -49,9 +48,8 @@ def job_sync_shifts(settings: Settings) -> None:
 def job_statements(settings: Settings, ptype: PeriodType) -> None:
     ref = datetime.now(settings.tz).date() - timedelta(days=1)  # periodo que acaba de cerrar
     with session_scope() as s:
-        for emp in s.scalars(select(Employee).where(Employee.active.is_(True),
-                                                    Employee.schedule_id.is_not(None))):
-            statements.generate(s, emp, ptype, ref, settings.tz)
+        n = hr.generate_statements(s, ptype, ref, settings.tz, actor="sistema")
+        log.info("Resúmenes %s generados/verificados: %d", ptype, n)
 
 
 def start(settings: Settings) -> BackgroundScheduler:

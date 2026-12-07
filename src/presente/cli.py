@@ -116,29 +116,40 @@ def _ensure_hr() -> None:
 
 @app.command("crear-jornada")
 def create_schedule(nombre: str, inicio: str = "09:00", fin: str = "18:00",
-                    comida: str = "14:00", minutos_comida: int = 60,
-                    dias: str = "0,1,2,3,4") -> None:
-    """Crea una jornada (días: 0=lunes ... 6=domingo)."""
+                    comida: str = typer.Option("14:00", help="Hora de comida; vacío = sin comida"),
+                    minutos_comida: int = 60,
+                    dias: str = typer.Option("0,1,2,3,4", help="0=lunes ... 6=domingo"),
+                    comida_pagada: bool = typer.Option(False, help="No puede salir a comer (art. 64)"),
+                    ) -> None:
+    """Crea una jornada."""
+    from presente.services import hr
+
     try:
         start, end = time.fromisoformat(inicio), time.fromisoformat(fin)
         meal = time.fromisoformat(comida) if comida else None
+        weekdays = {int(d) for d in dias.split(",") if d.strip()}
     except ValueError:
-        _fail("Usa horas en formato HH:MM, por ejemplo 09:00.")
+        _fail("Usa horas HH:MM (por ejemplo 09:00) y días como 0,1,2,3,4.")
     try:
         with session_scope() as s:
-            if s.scalar(select(WorkSchedule.id).where(WorkSchedule.name == nombre)):
-                _fail(f"Ya existe una jornada llamada '{nombre}'.")
-            s.add(WorkSchedule(name=nombre, weekdays=dias, start_time=start, end_time=end,
-                               meal_start=meal, meal_minutes=minutos_comida))
+            sch = hr.create_schedule(s, name=nombre, weekdays=weekdays, start=start, end=end,
+                                     meal_start=meal, meal_minutes=minutos_comida,
+                                     meal_counts_as_work=comida_pagada, actor="cli")
+            warnings = hr.schedule_warnings(sch)
+    except hr.HRError as exc:
+        _fail(str(exc))
     except OperationalError as exc:
         _db_error(exc)
     typer.echo(f"Jornada '{nombre}' creada.")
+    for w in warnings:
+        typer.secho(f"  Aviso: {w}", fg=typer.colors.YELLOW)
 
 
 @app.command("crear-empleado")
 def create_employee(
     codigo: str, nombre: str, correo: str,
     jornada: str = typer.Option("", help="Nombre de la jornada"),
+    desde: str = typer.Option("", help="Fecha desde la que rige la jornada (AAAA-MM-DD); hoy si se omite"),
     supervisor: str = typer.Option("", help="Correo del supervisor (debe existir)"),
     rol: Role = typer.Option(Role.EMPLOYEE, help="employee | supervisor | admin"),
     entra_id: str = typer.Option("", help="ID de objeto de Entra (para Teams Turnos)"),
@@ -146,37 +157,35 @@ def create_employee(
     mostrar: bool = typer.Option(False, help="Mostrar la contraseña al escribirla"),
 ) -> None:
     """Da de alta a una persona."""
-    from presente import audit
-    from presente.security import hash_password
+    from presente.services import hr
 
-    correo = correo.strip().lower()
+    try:
+        valid_from = date.fromisoformat(desde) if desde else None
+    except ValueError:
+        _fail("Fecha inválida en --desde; usa AAAA-MM-DD.")
     try:
         with session_scope() as s:
-            sch = None
+            sch_id = sup_id = None
             if jornada:
                 sch = s.scalar(select(WorkSchedule).where(WorkSchedule.name == jornada))
                 if sch is None:
                     _fail(f"No existe la jornada '{jornada}'. Créala con 'presente crear-jornada'.")
-            sup = None
+                sch_id = sch.id
             if supervisor:
                 sup = s.scalar(select(Employee).where(Employee.email == supervisor.lower()))
                 if sup is None:
                     _fail(f"No existe el supervisor '{supervisor}'. Créalo primero.")
-                if sup.role != Role.SUPERVISOR:
-                    _fail(f"{sup.email} no tiene rol de supervisor.")
+                sup_id = sup.id
             dup = s.scalar(select(Employee).where(
-                (Employee.code == codigo) | (Employee.email == correo)))
+                (Employee.code == codigo) | (Employee.email == correo.strip().lower())))
             if dup:
                 _fail(f"Ya existe un empleado con ese código o correo ({dup.code}, {dup.email}).")
-            password_hash = hash_password(_ask_password(mostrar)) if con_contrasena else None
-            emp = Employee(code=codigo, full_name=nombre, email=correo, role=rol,
-                           schedule_id=sch.id if sch else None,
-                           supervisor_id=sup.id if sup else None,
-                           entra_object_id=entra_id or None, password_hash=password_hash)
-            s.add(emp)
-            s.flush()
-            audit.record(s, actor="cli", action="employee.create", entity="employee",
-                         entity_id=emp.id, payload={"code": codigo, "role": rol})
+            password = _ask_password(mostrar) if con_contrasena else None
+            hr.create_employee(s, code=codigo, name=nombre, email=correo, role=rol,
+                               supervisor_id=sup_id, schedule_id=sch_id, valid_from=valid_from,
+                               entra_id=entra_id or None, password=password, actor="cli")
+    except hr.HRError as exc:
+        _fail(str(exc))
     except OperationalError as exc:
         _db_error(exc)
     except IntegrityError:
@@ -211,20 +220,26 @@ def assign_supervisor(codigo: str, correo_supervisor: str) -> None:
 
 
 @app.command("asignar-jornada")
-def assign_schedule(codigo: str, jornada: str) -> None:
-    """Asigna (o cambia) la jornada de una persona."""
-    from presente import audit
+def assign_schedule(codigo: str, jornada: str,
+                    desde: str = typer.Option("", help="Rige desde (AAAA-MM-DD); hoy si se omite"),
+                    ) -> None:
+    """Asigna (o cambia) la jornada de una persona a partir de una fecha."""
+    from presente.services import hr
 
-    with session_scope() as s:
-        emp = _employee(s, codigo)
-        sch = s.scalar(select(WorkSchedule).where(WorkSchedule.name == jornada))
-        if sch is None:
-            _fail(f"No existe la jornada '{jornada}'.")
-        before = emp.schedule_id
-        emp.schedule_id = sch.id
-        audit.record(s, actor="cli", action="employee.schedule", entity="employee",
-                     entity_id=emp.id, payload={"before": before, "after": sch.id})
-    typer.echo(f"{codigo} ahora tiene la jornada '{jornada}'.")
+    try:
+        valid_from = date.fromisoformat(desde) if desde else date.today()
+    except ValueError:
+        _fail("Fecha inválida en --desde; usa AAAA-MM-DD.")
+    try:
+        with session_scope() as s:
+            emp = _employee(s, codigo)
+            sch = s.scalar(select(WorkSchedule).where(WorkSchedule.name == jornada))
+            if sch is None:
+                _fail(f"No existe la jornada '{jornada}'.")
+            hr.assign_schedule(s, emp, sch, valid_from, actor="cli")
+    except hr.HRError as exc:
+        _fail(str(exc))
+    typer.echo(f"{codigo} tiene la jornada '{jornada}' a partir del {valid_from:%d/%m/%Y}.")
 
 
 @app.command("ausencia")

@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block content %}
+{% set tab = 'firmas' %}{% include "_rh_nav.html" %}
+<section>
+  <h2>Firmas pendientes</h2>
+  <p class="no-print">
+    <a href="/rh/firmas" class="tag {{ 'ok' if not filtro }}">Todas</a>
+    <a href="/rh/firmas?filtro=employee" class="tag {{ 'ok' if filtro=='employee' }}">Falta la persona</a>
+    <a href="/rh/firmas?filtro=employer" class="tag {{ 'ok' if filtro=='employer' }}">Falta el jefe / RH</a>
+    <a href="/rh/firmas?filtro=disputed" class="tag {{ 'ok' if filtro=='disputed' }}">Inconformidades</a>
+    · <a href="/rh/firmas?filtro={{ filtro }}&formato=csv">Descargar CSV (Excel)</a>
+  </p>
+  <table>
+    <tr><th>Código</th><th>Persona</th><th>Periodo</th><th>Versión</th><th>Falta firma de</th><th>Quién debe firmar</th><th class="num">Días</th></tr>
+    {% for p in items %}
+    <tr><td>{{ p.employee.code }}</td><td>{{ p.employee.full_name }}</td>
+      <td>{{ 'Semana' if p.statement.period_type == 'week' else 'Quincena' }} {{ p.statement.period_start.strftime('%d/%m') }}–{{ p.statement.period_end.strftime('%d/%m/%Y') }}</td>
+      <td>{{ p.statement.version }}</td>
+      <td>{% if p.waiting_for == 'employee' %}<span class="tag warn">Persona</span>{% elif p.waiting_for == 'employer' %}<span class="tag warn">Patrón</span>{% else %}<span class="tag off">Inconformidad</span>{% endif %}</td>
+      <td>{{ p.who }}</td><td class="num">{{ p.days_pending }}</td></tr>
+    {% else %}<tr><td colspan="7">No hay firmas pendientes.</td></tr>{% endfor %}
+  </table>
+</section>
+<section class="no-print">
+  <h3>Generar resúmenes</h3>
+  <small>Se generan solos (lunes 06:00 los semanales; días 1 y 16 los quincenales). Aquí puedes generarlos a mano; si ya existen y nada cambió, no se duplican.</small>
+  <form method="post" action="/rh/firmas/generar">
+    <input type="hidden" name="token" value="{{ csrf }}">
+    <select name="periodo"><option value="week">Semanal</option><option value="fortnight">Quincenal</option></select>
+    que incluya el día <input type="date" name="fecha" value="{{ ref_week.isoformat() }}" required>
+    <button class="primary">Generar</button>
+  </form>
+</section>
+{% endblock %}

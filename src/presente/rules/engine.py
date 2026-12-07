@@ -17,6 +17,7 @@ Conceptos:
 from __future__ import annotations
 
 from collections import defaultdict
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
@@ -133,13 +134,17 @@ def _minutes(a: datetime, b: datetime) -> int:
     return max(int((b - a).total_seconds() // 60), 0)
 
 
-def build_days(punches: list[PunchData], schedule: ScheduleSpec, tz: ZoneInfo,
-               start: date, end: date) -> dict[date, DayResult]:
-    """Arma el resultado por día (inclusive start..end) a partir de checadas crudas."""
+def build_days(punches: list[PunchData], schedule: ScheduleSpec | Callable[[date], ScheduleSpec],
+               tz: ZoneInfo, start: date, end: date) -> dict[date, DayResult]:
+    """Arma el resultado por día (inclusive start..end) a partir de checadas crudas.
+
+    `schedule` puede ser una jornada fija o una función día -> jornada vigente ese día (historial).
+    """
+    spec_for: Callable[[date], ScheduleSpec] = schedule if callable(schedule) else (lambda _d: schedule)
     days: dict[date, DayResult] = {}
     d = start
     while d <= end:
-        days[d] = DayResult(day=d, scheduled_min=schedule.scheduled_minutes(d))
+        days[d] = DayResult(day=d, scheduled_min=spec_for(d).scheduled_minutes(d))
         d += timedelta(days=1)
 
     ordered = sorted(punches, key=lambda p: p.ts)
@@ -175,7 +180,7 @@ def build_days(punches: list[PunchData], schedule: ScheduleSpec, tz: ZoneInfo,
                 break_start = None
             r = day_of(session_in)
             if r:
-                breaks = 0 if schedule.meal_counts_as_work else session_breaks
+                breaks = 0 if spec_for(r.day).meal_counts_as_work else session_breaks
                 r.worked_min += _minutes(session_in, p.ts) - breaks
                 r.break_min += session_breaks
                 r.last_out = local

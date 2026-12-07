@@ -57,6 +57,9 @@ def create_app() -> FastAPI:
                        max_age=8 * 3600)
     from importlib import resources
     templates = Jinja2Templates(directory=str(resources.files("presente") / "templates"))
+    from presente.services.hr import hm
+
+    templates.env.filters["hm"] = hm
     tz = settings.tz
 
     def current_user(request: Request, db: Session = Depends(get_db)) -> Employee:
@@ -110,7 +113,7 @@ def create_app() -> FastAPI:
     def portal(request: Request, user: Employee = Depends(current_user),
                db: Session = Depends(get_db)):
         if user.role == Role.ADMIN and user.schedule_id is None:  # RH: no checa, solo administra
-            return RedirectResponse("/portal/equipo", status_code=303)
+            return RedirectResponse("/rh", status_code=303)
         a, b = week_bounds(datetime.now(tz).date())
         week = compute(db, user, a, b, tz).as_dict()
         mine = db.scalars(select(Statement).where(
@@ -227,6 +230,11 @@ def create_app() -> FastAPI:
         except wf.WorkflowError as exc:
             return RedirectResponse(f"/portal/equipo?msg={exc}", status_code=303)
         return RedirectResponse("/portal/equipo?msg=Solicitud resuelta", status_code=303)
+
+    from presente.web_rh import register_rh_routes
+
+    register_rh_routes(app, get_db=get_db, current_user=current_user, render=render,
+                       check_csrf=check_csrf, tz=tz)
 
     @app.post("/api/import")
     async def api_import(request: Request, fmt: str = Form("csv"),

@@ -13,6 +13,9 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 - `asignar-jornada` y `crear-empleado` aceptan `--desde`; `crear-jornada` acepta `--comida-pagada`.
 - Generación manual de resúmenes desde el portal.
 
+- Manual de uso completo: `docs/MANUAL.md` y `docs/Manual_Presente.docx`
+  (se regenera con `python scripts/generar_manual.py`).
+
 ### Cambiado
 - El cálculo usa la jornada vigente de cada día; cambiar un horario no altera periodos anteriores.
 - No se puede asignar una jornada que empiece dentro de un periodo ya firmado.

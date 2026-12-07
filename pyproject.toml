@@ -30,7 +30,7 @@ dependencies = [
 [project.optional-dependencies]
 mysql = ["pymysql>=1.1"]
 mssql = ["pyodbc>=5.1"]
-dev = ["pytest>=8", "ruff>=0.6", "pip-audit>=2.7"]
+dev = ["pytest>=8", "ruff>=0.6", "pip-audit>=2.7", "python-docx>=1.1"]
 
 [project.scripts]
 presente = "presente.cli:app"

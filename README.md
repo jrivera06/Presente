@@ -12,7 +12,10 @@ evidencia de integridad.
 > La idea no es vigilar: es que ambas partes tengan certeza de las horas trabajadas, que el
 > tiempo extra sea justo y voluntario, y que la jornada se respete.
 
-## Funciones (v0.1)
+> **Manual de uso:** [docs/MANUAL.md](docs/MANUAL.md) (también en Word:
+> [docs/Manual_Presente.docx](docs/Manual_Presente.docx)).
+
+## Funciones
 
 - Importación de checadas: Teams Turnos (Microsoft Graph), CSV genérico y ZKTeco `attlog.dat`.
 - Reglas LFT 2026–2030 configurables en `src/presente/rules/politicas/mx_lft.yaml`.

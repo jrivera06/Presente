@@ -2,6 +2,16 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y versionado semántico.
 
+## [0.4.2] - 2026-12-08
+
+### Agregado
+- Logotipo de Presente en la pantalla de ingreso y en el banner del portal; ícono de pestaña.
+  Imágenes en `src/presente/static/` (servidas en `/static`).
+
+### Cambiado
+- El banner ahora es blanco con una línea azul-verde (colores del logotipo); la pantalla de
+  ingreso muestra solo el logotipo grande, sin banner.
+
 ## [0.4.1] - 2026-12-07
 
 ### Agregado

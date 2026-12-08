@@ -1,6 +1,6 @@
 # Estado del proyecto — bitácora de traspaso
 
-**Versión:** 0.4.1 · **Rama de trabajo:** `feat/python-v0.1` · **Última sesión:** 2026-12-07
+**Versión:** 0.4.2 · **Rama de trabajo:** `feat/python-v0.1` · **Última sesión:** 2026-12-07
 
 ## Dónde estamos
 

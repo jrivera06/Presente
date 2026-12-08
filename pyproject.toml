@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "presente"
-version = "0.4.1"
+version = "0.4.2"
 description = "Presente: motor central de registro electrónico de jornada (LFT art. 132 fr. XXXIV)"
 readme = "README.md"
 requires-python = ">=3.12"
@@ -40,7 +40,7 @@ presente = "presente.cli:app"
 where = ["src"]
 
 [tool.setuptools.package-data]
-presente = ["templates/*.html", "rules/politicas/*.yaml"]
+presente = ["templates/*.html", "static/*.png", "rules/politicas/*.yaml"]
 
 [tool.ruff]
 line-length = 110

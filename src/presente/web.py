@@ -66,6 +66,10 @@ def create_app() -> FastAPI:
                        same_site="strict", https_only=settings.base_url.startswith("https"),
                        max_age=8 * 3600)
     from importlib import resources
+
+    from fastapi.staticfiles import StaticFiles
+
+    app.mount("/static", StaticFiles(directory=str(resources.files("presente") / "static")), name="static")
     templates = Jinja2Templates(directory=str(resources.files("presente") / "templates"))
     from presente.services.hr import hm
 

@@ -1,3 +1,3 @@
 """Presente: motor central de registro electrónico de jornada laboral."""
 
-__version__ = "0.4.2"
+__version__ = "0.4.3"

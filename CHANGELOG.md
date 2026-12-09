@@ -2,6 +2,11 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y versionado semántico.
 
+## [0.4.3] - 2026-12-08
+
+### Cambiado
+- Logotipo corregido (sin el punto sobre la "e" ni la sombra en la "P").
+
 ## [0.4.2] - 2026-12-08
 
 ### Agregado
